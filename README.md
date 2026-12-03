@@ -7,6 +7,11 @@
 
 页面全部由 HTML / CSS / JavaScript 与 Canvas 实时计算，无框架、无 CDN、无需联网。每个页面都是一个独立的 HTML 文件，双击即可打开。
 
+## 在线预览
+
+- [傅立叶变换](https://hubyuan30.github.io/complex-analysis-visualization/fourier/)
+- [拉普拉斯变换](https://hubyuan30.github.io/complex-analysis-visualization/laplace/)
+
 ## 预览
 
 ### 傅立叶变换：把世界拆成一圈一圈的旋转

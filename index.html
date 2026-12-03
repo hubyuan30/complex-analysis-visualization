@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>复变函数可视化</title>
+<style>
+:root {
+  --bg: #05070c;
+  --text: #e8eef7;
+  --muted: #8b98ab;
+  --line: rgba(150, 180, 220, .14);
+  --accent: #5eead4;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: radial-gradient(1200px 600px at 50% -10%, #122033 0%, var(--bg) 55%);
+  color: var(--text);
+  font-family: ui-sans-serif, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+main { max-width: 1120px; margin: 0 auto; padding: 64px 24px 80px; }
+.eyebrow { color: var(--accent); letter-spacing: .18em; font-size: 12px; text-transform: uppercase; }
+h1 { font-size: clamp(34px, 5vw, 56px); margin: 14px 0 16px; letter-spacing: -.02em; }
+.lead { color: var(--muted); line-height: 1.8; max-width: 720px; margin: 0 0 40px; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+  transition: transform .2s ease, border-color .2s ease;
+}
+.card:hover { transform: translateY(-4px); border-color: rgba(94, 234, 212, .4); }
+.card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: top;
+  border-bottom: 1px solid var(--line);
+}
+.card-body { padding: 20px 22px 22px; }
+.card h2 { margin: 0 0 8px; font-size: 22px; }
+.card p { margin: 0; color: var(--muted); line-height: 1.7; font-size: 14px; }
+.tag { display: inline-block; margin-top: 14px; font-size: 12px; color: var(--accent); }
+footer { margin-top: 44px; color: #5f6b7d; font-size: 12px; }
+@media (max-width: 760px) {
+  .grid { grid-template-columns: 1fr; }
+  main { padding-top: 40px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Complex Analysis · Interactive Visualizations</div>
+  <h1>复变函数可视化</h1>
+  <p class="lead">两个可交互的单文件网页：把傅立叶变换拆成一圈一圈的旋转，把拉普拉斯变换变成 s 平面上的几何。纯 Canvas 实时计算，无外部依赖。</p>
+  <div class="grid">
+    <a class="card" href="fourier/">
+      <img src="screenshots/fourier.png" alt="傅立叶变换预览">
+      <div class="card-body">
+        <h2>傅立叶变换</h2>
+        <p>旋转与投影、圆链叠加、缠绕机、时频对偶、滤波、采样、STFT、DFT 与声音合成。</p>
+        <span class="tag">9 个交互实验 →</span>
+      </div>
+    </a>
+    <a class="card" href="laplace/">
+      <img src="screenshots/laplace.png" alt="拉普拉斯变换预览">
+      <div class="card-body">
+        <h2>拉普拉斯变换</h2>
+        <p>复指数探针、s 平面、极点与稳定性、微分方程、收敛域与概率论中的拉普拉斯。</p>
+        <span class="tag">8 个交互实验 →</span>
+      </div>
+    </a>
+  </div>
+  <footer>纯 HTML / CSS / JavaScript · 无需联网 · 双击即可打开</footer>
+</main>
+</body>
+</html>
