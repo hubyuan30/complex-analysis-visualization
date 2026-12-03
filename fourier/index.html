@@ -1,0 +1,4465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>傅里叶：把世界拆成一圈一圈的旋转</title>
+<meta name="description" content="一个可交互的傅里叶指南：从旋转的圆、波的叠加，到频谱、采样、时频分析与声音合成。所有图像实时计算。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23070b12'/%3E%3Ccircle cx='12' cy='12' r='7.4' fill='none' stroke='%235eead4' stroke-width='1.2'/%3E%3Ccircle cx='12' cy='12' r='2.6' fill='none' stroke='%235eead4' stroke-width='1.2'/%3E%3Cpath d='M12 4.6v2.4M19.4 12h-2.4' stroke='%235eead4' stroke-width='1.2'/%3E%3C/svg%3E">
+<style>
+/* ═══════════════════════════════════════════════════════════
+   FOURIER FIELD GUIDE — 视觉系统
+   ═══════════════════════════════════════════════════════════ */
+:root{
+  --bg:#05070c;
+  --bg-soft:#080c14;
+  --panel:#0a101b;
+  --panel-2:#0d1523;
+  --ink:#eef3fb;
+  --ink-2:#c7d2e3;
+  --muted:#8d9bb2;
+  --faint:#5c6a80;
+  --line:rgba(151,170,199,.14);
+  --line-strong:rgba(151,170,199,.24);
+  --cyan:#5eead4;
+  --teal:#2dd4bf;
+  --blue:#7dd3fc;
+  --violet:#a78bfa;
+  --pink:#f0abfc;
+  --gold:#fbbf24;
+  --red:#fb7185;
+  --clay:#f5c76a;
+  --sans:"Inter","Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --serif:"Iowan Old Style","Palatino Linotype","Cambria","Songti SC","STSong","SimSun",serif;
+  --mono:"Cascadia Code","SFMono-Regular","JetBrains Mono",Consolas,"Liberation Mono",monospace;
+  --radius:18px;
+  --shadow:0 30px 80px -30px rgba(0,0,0,.9);
+  --ease:cubic-bezier(.2,.7,.2,1);
+  --wrap:1240px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:90px}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:var(--sans);font-size:16px;line-height:1.72;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  overflow-x:hidden;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background:
+    radial-gradient(900px 600px at 78% -8%, rgba(45,212,191,.08), transparent 62%),
+    radial-gradient(800px 620px at 4% 20%, rgba(167,139,250,.06), transparent 60%),
+    radial-gradient(1000px 800px at 50% 110%, rgba(125,211,252,.045), transparent 60%),
+    linear-gradient(180deg,#060910 0%,#05070c 55%,#05070c 100%);
+}
+body::after{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.18;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.32'/%3E%3C/svg%3E");
+}
+::selection{background:rgba(94,234,212,.24);color:#fff}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit}
+img,svg,canvas{display:block;max-width:100%}
+p{margin:0}
+h1,h2,h3{font-weight:600;letter-spacing:-.03em;line-height:1.16;margin:0}
+em{font-style:normal;color:var(--cyan)}
+strong{font-weight:600;color:var(--ink)}
+sup,sub{font-size:.7em;line-height:0}
+.mono{font-family:var(--mono);font-size:11px;letter-spacing:.08em}
+.muted{color:var(--muted)}
+.wrap{width:min(var(--wrap),calc(100% - 56px));margin-inline:auto}
+.skip-link{position:fixed;left:16px;top:-60px;z-index:200;background:var(--cyan);color:#03110f;padding:10px 16px;border-radius:8px;font-weight:600;transition:top .2s}
+.skip-link:focus{top:12px}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:3px;border-radius:4px}
+
+/* ── progress & nav ─────────────────────────────────────── */
+.progress{position:fixed;inset:0 0 auto;height:2px;background:rgba(255,255,255,.04);z-index:120}
+.progress span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--blue) 55%,var(--violet));box-shadow:0 0 14px rgba(94,234,212,.7)}
+.nav{
+  position:fixed;top:2px;left:0;right:0;z-index:110;
+  background:rgba(5,8,14,.66);border-bottom:1px solid transparent;
+  -webkit-backdrop-filter:blur(16px) saturate(120%);backdrop-filter:blur(16px) saturate(120%);
+  transition:background .3s,border-color .3s;
+}
+.nav.scrolled{background:rgba(5,8,14,.9);border-color:var(--line)}
+.nav-inner{width:min(1320px,calc(100% - 48px));margin:auto;height:64px;display:flex;align-items:center;gap:28px}
+.brand{display:flex;align-items:center;gap:11px;flex:0 0 auto}
+.brand-symbol{width:31px;height:31px;border:1px solid rgba(94,234,212,.35);border-radius:50%;display:grid;place-items:center;color:var(--cyan);background:rgba(94,234,212,.06);box-shadow:inset 0 0 14px rgba(94,234,212,.08)}
+.brand-symbol svg{width:19px;height:19px;stroke:currentColor;stroke-width:1.1}
+.brand-text{font-family:var(--mono);font-size:12px;letter-spacing:.22em;line-height:1.2;display:flex;flex-direction:column;gap:2px}
+.brand-text small{font-family:var(--sans);font-size:9.5px;letter-spacing:.16em;color:var(--muted)}
+.nav-links{margin-left:auto;display:flex;align-items:center;gap:2px}
+.nav-links a{
+  position:relative;font-size:12.5px;color:var(--muted);padding:8px 9px;border-radius:7px;
+  transition:color .2s,background .2s;white-space:nowrap;
+}
+.nav-links a:hover{color:var(--ink);background:rgba(255,255,255,.04)}
+.nav-links a.active{color:var(--cyan)}
+.nav-links a.active::after{content:"";position:absolute;left:9px;right:9px;bottom:3px;height:1px;background:var(--cyan);box-shadow:0 0 8px rgba(94,234,212,.8)}
+.menu-btn{display:none;margin-left:auto;width:40px;height:40px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.03);padding:0;place-items:center;cursor:pointer}
+.menu-btn span{display:block;width:16px;height:1.5px;background:var(--ink-2);margin:3px auto;transition:transform .25s,opacity .25s}
+.menu-btn[aria-expanded="true"] span:first-child{transform:translateY(3.75px) rotate(45deg)}
+.menu-btn[aria-expanded="true"] span:last-child{transform:translateY(-3.75px) rotate(-45deg)}
+
+/* ── hero ───────────────────────────────────────────────── */
+.hero{position:relative;min-height:100svh;padding:128px 0 66px;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.hero-glow{position:absolute;width:900px;height:900px;right:-260px;top:-200px;pointer-events:none;background:radial-gradient(circle,rgba(45,212,191,.11),rgba(167,139,250,.05) 38%,transparent 66%);filter:blur(20px)}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,var(--line),transparent)}
+.hero-grid{display:grid;grid-template-columns:1.04fr .96fr;gap:clamp(32px,5vw,74px);align-items:center;position:relative;z-index:1}
+.hero-copy .kicker,.kicker{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:10.5px;letter-spacing:.19em;color:var(--muted);text-transform:uppercase;margin:0 0 22px}
+.pulse-dot{width:6px;height:6px;border-radius:50%;background:var(--cyan);box-shadow:0 0 0 0 rgba(94,234,212,.5);animation:pulse 2.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(94,234,212,.45)}70%{box-shadow:0 0 0 9px rgba(94,234,212,0)}100%{box-shadow:0 0 0 0 rgba(94,234,212,0)}}
+.hero h1{font-size:clamp(46px,6.1vw,84px);line-height:1.06;letter-spacing:-.045em;font-weight:600;margin:0 0 26px}
+.hero h1 .grad{background:linear-gradient(100deg,var(--cyan) 8%,var(--blue) 44%,var(--violet) 82%);-webkit-background-clip:text;background-clip:text;color:transparent;position:relative}
+.lede{max-width:600px;font-size:clamp(15px,1.35vw,17.5px);line-height:1.85;color:var(--ink-2)}
+.lede strong{color:var(--ink);font-weight:500}
+.hero-actions{display:flex;gap:12px;flex-wrap:wrap;margin:34px 0 40px}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:12px 20px;border-radius:10px;font-size:13.5px;font-weight:500;letter-spacing:.01em;border:1px solid transparent;transition:transform .2s var(--ease),background .2s,border-color .2s,box-shadow .2s;cursor:pointer}
+.btn:hover{transform:translateY(-2px)}
+.btn-primary{background:linear-gradient(110deg,rgba(94,234,212,.18),rgba(125,211,252,.12));border-color:rgba(94,234,212,.42);color:#d9fff8;box-shadow:0 8px 30px -14px rgba(94,234,212,.5)}
+.btn-primary:hover{background:linear-gradient(110deg,rgba(94,234,212,.28),rgba(125,211,252,.18));box-shadow:0 12px 36px -12px rgba(94,234,212,.55)}
+.btn-ghost{border-color:var(--line-strong);color:var(--ink-2);background:rgba(255,255,255,.02)}
+.btn-ghost:hover{border-color:rgba(255,255,255,.34);background:rgba(255,255,255,.045)}
+.arrow{font-size:14px;color:var(--cyan);transition:transform .25s}
+.btn:hover .arrow{transform:translateY(2px)}
+.hero-meta{display:flex;gap:36px;padding-top:24px;border-top:1px solid var(--line)}
+.hero-meta div{display:flex;flex-direction:column;gap:1px}
+.hero-meta strong{font-family:var(--serif);font-size:25px;font-weight:500;color:var(--ink);line-height:1.1}
+.hero-meta span{font-size:11px;letter-spacing:.08em;color:var(--faint)}
+.hero-visual{position:relative}
+.hero-frame{position:relative;border:1px solid var(--line-strong);border-radius:16px;background:linear-gradient(155deg,rgba(13,21,35,.92),rgba(7,11,19,.96));box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.04);overflow:hidden}
+.hero-frame::before,.hero-frame::after{content:"";position:absolute;width:14px;height:14px;border-color:rgba(94,234,212,.5);border-style:solid;z-index:2;pointer-events:none}
+.hero-frame::before{top:10px;left:10px;border-width:1px 0 0 1px}
+.hero-frame::after{bottom:54px;right:10px;border-width:0 1px 1px 0}
+#heroCanvas{width:100%;height:clamp(310px,34vw,432px)}
+.frame-caption{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);background:rgba(2,5,10,.5)}
+.frame-caption span{display:flex;align-items:center;gap:7px}
+.frame-caption .mono{color:var(--faint);font-size:10px}
+.dot{width:5px;height:5px;border-radius:50%;display:inline-block;flex:0 0 auto}
+.dot.cyan{background:var(--cyan);box-shadow:0 0 8px rgba(94,234,212,.8)}
+.dot.gold{background:var(--gold);box-shadow:0 0 8px rgba(251,191,36,.8)}
+.dot.blue{background:var(--blue);box-shadow:0 0 8px rgba(125,211,252,.8)}
+.dot.pink{background:var(--pink);box-shadow:0 0 8px rgba(240,171,252,.8)}
+.hero-note{margin-top:16px;display:flex;align-items:flex-start;gap:18px}
+.hero-note .mono{color:var(--faint);font-size:9.5px;padding-top:3px;white-space:nowrap}
+.hero-note p{font-size:12.5px;line-height:1.7;color:var(--muted)}
+.scroll-cue{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:9px;color:var(--faint);font-family:var(--mono);font-size:8.5px;letter-spacing:.24em}
+.scroll-cue i{width:1px;height:34px;background:linear-gradient(var(--cyan),transparent);animation:drop 2.2s var(--ease) infinite;transform-origin:top}
+@keyframes drop{0%{transform:scaleY(0);opacity:0}25%{opacity:1}60%{transform:scaleY(1);opacity:1}100%{transform:scaleY(1);opacity:0}}
+
+/* ── chapters / headers ────────────────────────────────── */
+.chapter{position:relative;padding:clamp(76px,9vw,124px) 0;border-bottom:1px solid rgba(151,170,199,.07)}
+.chapter:nth-of-type(even){background:linear-gradient(180deg,rgba(13,21,35,.22),transparent 28%)}
+.section-head{display:grid;grid-template-columns:92px minmax(0,1fr);gap:clamp(14px,3vw,34px);align-items:start;margin-bottom:40px}
+.chapter-no{font-family:var(--serif);font-size:clamp(48px,5.2vw,70px);line-height:.9;font-weight:500;color:transparent;-webkit-text-stroke:1px rgba(151,170,199,.3);letter-spacing:-.04em;padding-top:4px}
+.eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:var(--teal);text-transform:uppercase;margin:0 0 12px}
+.section-title h2{font-size:clamp(30px,3.8vw,47px);letter-spacing:-.04em;margin-bottom:16px}
+.section-lede{max-width:820px;font-size:clamp(14.5px,1.25vw,16.5px);line-height:1.85;color:var(--muted)}
+.section-lede em{font-style:normal;color:var(--cyan);border-bottom:1px solid rgba(94,234,212,.28)}
+.reveal{opacity:1;transform:none}
+.js .reveal{opacity:0;transform:translateY(22px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.js .reveal.in{opacity:1;transform:none}
+
+/* ── panels / canvas ───────────────────────────────────── */
+.panel{position:relative;border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(165deg,rgba(13,21,35,.86),rgba(7,11,19,.94));box-shadow:var(--shadow);overflow:hidden}
+.panel::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.045)}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:13px 20px;border-bottom:1px solid var(--line);font-size:11px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;background:rgba(255,255,255,.012)}
+.panel-label{display:flex;align-items:center;gap:9px;min-width:0}
+.panel-hint{font-size:10px;letter-spacing:.04em;color:var(--faint);text-transform:none;text-align:right}
+.canvas-box{position:relative;width:100%;background-color:#070b12;background-image:radial-gradient(rgba(151,170,199,.11) .8px,transparent .8px);background-size:26px 26px;background-position:center}
+.canvas-box canvas{width:100%;height:100%;display:block}
+.canvas-badge{position:absolute;top:14px;left:16px;font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--faint);background:rgba(5,8,14,.7);border:1px solid var(--line);padding:4px 8px;border-radius:5px;pointer-events:none}
+.h-120{height:120px}.h-130{height:130px}.h-300{height:300px}.h-320{height:320px}.h-430{height:430px}.h-440{height:440px}.h-460{height:460px}.h-500{height:500px}.h-540{height:540px}
+.controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:18px 26px;padding:18px 22px;border-top:1px solid var(--line);background:rgba(255,255,255,.012)}
+.control{display:flex;flex-direction:column;gap:7px;flex:1 1 165px;min-width:150px}
+.control-wide{flex:2 1 280px}
+.control-inline{flex:0 1 auto;justify-content:flex-end}
+.control-inline .mini-btn{align-self:flex-start}
+.control-label{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:11px;letter-spacing:.04em;color:var(--muted);white-space:nowrap}
+.control-label b{font-family:var(--mono);font-weight:400;color:var(--ink-2);font-size:10.5px;letter-spacing:.02em}
+.panel-foot{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:12px 22px;border-top:1px solid var(--line);background:rgba(2,5,10,.45)}
+.formula-line{font-family:var(--serif);font-style:italic;font-size:13.5px;color:var(--ink-2);letter-spacing:.01em;line-height:1.5}
+.foot-note{font-size:10.5px;color:var(--faint);text-align:right;line-height:1.6}
+.stat-pill{font-family:var(--mono);font-size:10.5px;letter-spacing:.02em;color:var(--cyan);background:rgba(94,234,212,.07);border:1px solid rgba(94,234,212,.2);border-radius:6px;padding:5px 9px;white-space:nowrap;line-height:1.4}
+
+/* ── controls: ranges / segmented ─────────────────────── */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(90deg,rgba(94,234,212,.72) var(--pct,50%),rgba(151,170,199,.16) var(--pct,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;margin-top:-5px;border-radius:50%;background:#071018;border:1.5px solid var(--cyan);box-shadow:0 0 0 3px rgba(94,234,212,.08),0 0 13px rgba(94,234,212,.45);transition:box-shadow .2s,transform .2s}
+input[type=range]:hover::-webkit-slider-thumb{box-shadow:0 0 0 5px rgba(94,234,212,.12),0 0 18px rgba(94,234,212,.6)}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15)}
+input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:rgba(151,170,199,.16)}
+input[type=range]::-moz-range-progress{height:3px;border-radius:2px;background:rgba(94,234,212,.72)}
+input[type=range]::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:#071018;border:1.5px solid var(--cyan);box-shadow:0 0 10px rgba(94,234,212,.5)}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;border:1px solid var(--line);border-radius:9px;background:rgba(2,5,10,.55)}
+.seg button{appearance:none;border:0;background:transparent;color:var(--muted);font-size:11.5px;padding:6px 10px;border-radius:6px;cursor:pointer;transition:background .18s,color .18s;line-height:1.4;white-space:nowrap}
+.seg button:hover{color:var(--ink);background:rgba(255,255,255,.045)}
+.seg button.active{color:var(--cyan);background:rgba(94,234,212,.1);box-shadow:inset 0 0 0 1px rgba(94,234,212,.16)}
+.seg button.ghosted{color:var(--faint);cursor:default;font-size:10.5px}
+.mini-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.025);color:var(--muted);font-size:11px;cursor:pointer;transition:all .18s;white-space:nowrap}
+.mini-btn:hover{color:var(--ink);border-color:var(--line-strong);background:rgba(255,255,255,.05)}
+.mini-btn.active{color:var(--cyan);border-color:rgba(94,234,212,.28);background:rgba(94,234,212,.07)}
+.mini-btn .ico{font-size:9px;letter-spacing:0}
+.seg-wrap{max-width:620px}
+.controls-presets{padding-top:0;border-top:0;background:transparent}
+
+/* ── content cards ─────────────────────────────────────── */
+.tri-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}
+.mini-card{position:relative;padding:22px 22px 20px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(160deg,rgba(13,21,35,.55),rgba(7,11,19,.55));overflow:hidden}
+.mini-card::before{content:"";position:absolute;left:0;top:18px;bottom:18px;width:1px;background:linear-gradient(transparent,rgba(94,234,212,.45),transparent)}
+.mini-card h3{font-size:14px;margin:0 0 8px;color:var(--ink)}
+.mini-card p{font-size:12.5px;line-height:1.75;color:var(--muted)}
+.mini-index{position:absolute;right:16px;top:9px;font-family:var(--serif);font-style:italic;font-size:32px;color:rgba(151,170,199,.18);line-height:1}
+.insight{display:flex;gap:20px;align-items:flex-start;margin-top:22px;padding:22px 24px;border:1px solid rgba(94,234,212,.16);border-radius:14px;background:linear-gradient(120deg,rgba(94,234,212,.055),rgba(167,139,250,.03) 60%,transparent)}
+.insight-mark{font-family:var(--mono);font-size:9px;letter-spacing:.16em;color:var(--cyan);border:1px solid rgba(94,234,212,.3);padding:4px 7px;border-radius:4px;white-space:nowrap;margin-top:2px}
+.insight p{font-size:13px;line-height:1.85;color:var(--muted)}
+.insight strong{color:var(--ink)}
+.split-notes,.two-notes{display:grid;gap:28px;margin-top:34px}
+.split-notes{grid-template-columns:repeat(3,1fr)}
+.two-notes{grid-template-columns:repeat(2,1fr)}
+.split-notes>div,.two-notes article{padding-top:18px;border-top:1px solid var(--line)}
+.split-notes h3,.two-notes h3{font-size:14px;color:var(--ink);margin-bottom:8px}
+.split-notes p,.two-notes p{font-size:12.5px;line-height:1.8;color:var(--muted)}
+.split-notes strong,.two-notes strong{color:var(--ink-2)}
+.callout{display:flex;gap:22px;align-items:flex-start;margin-top:20px;padding:26px 28px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(130deg,rgba(13,21,35,.7),rgba(7,11,19,.55))}
+.callout-icon{flex:0 0 auto;width:42px;height:42px;border-radius:10px;border:1px solid rgba(125,211,252,.25);display:grid;place-items:center;color:var(--blue);font-size:20px;background:rgba(125,211,252,.05)}
+.callout h3{font-size:15px;margin-bottom:7px}
+.callout p{font-size:12.5px;line-height:1.8;color:var(--muted);max-width:900px}
+
+/* ── specific demos ─────────────────────────────────────── */
+.winding-grid{display:grid;grid-template-columns:1fr 1fr}
+.winding-cell{min-width:0}
+.winding-cell+.winding-cell{border-left:1px solid var(--line)}
+.cell-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 16px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);background:rgba(255,255,255,.012);border-bottom:1px solid rgba(151,170,199,.07)}
+.cell-head .mono{color:var(--faint);font-size:9.5px;letter-spacing:.06em}
+.spectrum-strip{border-top:1px solid var(--line)}
+.control-label b.warn{color:var(--gold)}
+.stat-pill.danger{color:var(--red);background:rgba(251,113,133,.08);border-color:rgba(251,113,133,.24)}
+.stat-pill.safe{color:var(--cyan);background:rgba(94,234,212,.07);border-color:rgba(94,234,212,.2)}
+.stat-pill.warn{color:var(--gold);background:rgba(251,191,36,.07);border-color:rgba(251,191,36,.22)}
+.dual-canvas{display:grid;grid-template-columns:1fr 1fr}
+.dual-cell{min-width:0}
+.dual-cell+.dual-cell{border-left:1px solid var(--line)}
+.dual-cell .canvas-box{background-color:#070b12}
+.spectrum-mini{display:flex;align-items:flex-end;gap:3px;height:66px;padding:10px 22px 12px;border-top:1px solid var(--line);background:rgba(2,5,10,.32);overflow:hidden}
+.spectrum-mini .bar{flex:1 1 0;min-width:2px;border-radius:2px 2px 0 0;background:rgba(151,170,199,.16);position:relative;transition:height .3s var(--ease),background .3s}
+.spectrum-mini .bar.on{background:linear-gradient(180deg,var(--gold),rgba(251,191,36,.26));box-shadow:0 0 9px rgba(251,191,36,.16)}
+.spectrum-mini .bar::after{content:attr(data-label);position:absolute;bottom:-1px;left:50%;transform:translate(-50%,100%);font-family:var(--mono);font-size:7px;color:var(--faint);opacity:0}
+.spectrum-mini .bar[data-label]::after{opacity:.75}
+
+/* ── audio lab ─────────────────────────────────────────── */
+.audio-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,.85fr)}
+.audio-main{min-width:0}
+.spectrum-head{border-top:1px solid var(--line)}
+.draw-box{cursor:crosshair;touch-action:none}
+.draw-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;font-size:13px;color:var(--muted);background:rgba(5,8,14,.35);pointer-events:none;transition:opacity .4s;letter-spacing:.04em}
+.draw-overlay span{color:var(--cyan);font-size:17px}
+.draw-overlay.hide{opacity:0}
+.audio-side{border-left:1px solid var(--line);padding:20px;display:flex;flex-direction:column;gap:20px;background:linear-gradient(180deg,rgba(13,21,35,.32),rgba(5,8,14,.2))}
+.play-block{display:flex;align-items:center;gap:14px}
+.play-btn{width:56px;height:56px;border-radius:50%;border:1px solid rgba(94,234,212,.4);background:radial-gradient(circle at 35% 28%,rgba(94,234,212,.24),rgba(94,234,212,.05));color:var(--cyan);display:grid;place-items:center;cursor:pointer;transition:box-shadow .25s,transform .2s;flex:0 0 auto}
+.play-btn:hover{box-shadow:0 0 0 6px rgba(94,234,212,.07),0 0 28px rgba(94,234,212,.22);transform:scale(1.03)}
+.play-btn svg{width:23px;height:23px;fill:currentColor}
+.play-btn .icon-stop{display:none}
+.play-btn.playing .icon-play{display:none}
+.play-btn.playing .icon-stop{display:block}
+.play-meta{display:flex;flex-direction:column;gap:2px;min-width:0}
+.play-meta strong{font-size:13.5px;font-weight:500;letter-spacing:.01em}
+.play-meta span{font-size:10.5px;color:var(--faint);font-family:var(--mono);letter-spacing:.02em}
+.side-group{display:flex;flex-direction:column;gap:9px}
+.side-label{display:flex;align-items:baseline;justify-content:space-between;font-size:11px;color:var(--muted);letter-spacing:.04em}
+.side-label b{font-family:var(--mono);font-weight:400;color:var(--ink-2);font-size:11px}
+.tiny-note{font-size:10.5px;line-height:1.7;color:var(--faint)}
+.preset-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.preset-grid button{appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.02);color:var(--muted);border-radius:7px;padding:7px 8px;font-size:11px;cursor:pointer;transition:all .18s;text-align:left}
+.preset-grid button:hover{color:var(--ink);border-color:var(--line-strong);background:rgba(255,255,255,.045)}
+.preset-grid button.active{color:var(--gold);border-color:rgba(251,191,36,.24);background:rgba(251,191,36,.06)}
+.volume-row{display:flex;align-items:center;gap:12px;font-size:10.5px;color:var(--faint);letter-spacing:.06em}
+.volume-row input{flex:1}
+.audio-tip{border-top:1px solid var(--line);padding-top:12px;margin-top:auto}
+#audioWave{width:100%;height:100%}
+#audioSpectrum{width:100%;height:100%}
+
+/* ── applications ──────────────────────────────────────── */
+.app-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.app-card{position:relative;padding:24px 22px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(160deg,rgba(13,21,35,.6),rgba(7,11,19,.5));overflow:hidden;transition:border-color .3s,transform .3s var(--ease),background .3s}
+.app-card::after{content:"";position:absolute;width:180px;height:180px;right:-80px;top:-90px;border-radius:50%;background:radial-gradient(circle,rgba(94,234,212,.1),transparent 70%);opacity:0;transition:opacity .3s}
+.app-card:hover{border-color:rgba(94,234,212,.24);transform:translateY(-3px);background:linear-gradient(160deg,rgba(16,27,44,.7),rgba(7,11,19,.55))}
+.app-card:hover::after{opacity:1}
+.app-icon{width:38px;height:38px;border:1px solid var(--line);border-radius:9px;display:grid;place-items:center;color:var(--cyan);margin-bottom:32px;background:rgba(255,255,255,.022)}
+.app-icon svg{width:21px;height:21px;stroke:currentColor;stroke-width:1.15;stroke-linecap:round;stroke-linejoin:round}
+.app-tag{position:absolute;top:26px;right:22px;font-family:var(--mono);font-size:8.5px;letter-spacing:.16em;color:var(--faint);text-transform:uppercase}
+.app-card h3{font-size:15px;margin-bottom:8px}
+.app-card p{font-size:12px;line-height:1.75;color:var(--muted)}
+
+/* ── cheatsheet ────────────────────────────────────────── */
+.cheat-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cheat-card{padding:24px 24px 22px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(155deg,rgba(13,21,35,.7),rgba(7,11,19,.58));position:relative;overflow:hidden}
+.cheat-card::after{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,rgba(94,234,212,.5),transparent 55%)}
+.cheat-kicker{font-family:var(--mono);font-size:9px;letter-spacing:.17em;color:var(--teal);text-transform:uppercase;margin-bottom:12px}
+.cheat-card h3{font-size:16px;margin-bottom:16px}
+.math{font-family:var(--serif);font-style:italic;font-size:15px;color:var(--ink);letter-spacing:.01em;line-height:1.68;overflow-x:auto;overflow-y:hidden;padding:2px 0}
+.math.big{font-size:22px;padding:4px 0 10px;color:var(--cyan)}
+.math.small{font-size:12.5px;color:var(--ink-2)}
+.cheat-card p{font-size:12px;line-height:1.78;color:var(--muted);margin-top:14px}
+.reference-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:14px;margin-top:14px}
+.reference-block{padding:24px;border:1px solid var(--line);border-radius:14px;background:rgba(10,16,27,.55)}
+.reference-block h3{font-size:14px;margin-bottom:16px}
+.prop-table{display:flex;flex-direction:column}
+.prop-row{display:grid;grid-template-columns:62px 1.05fr 1.35fr;gap:10px;padding:8px 4px;border-bottom:1px solid rgba(151,170,199,.08);font-size:11.5px;color:var(--muted);align-items:center}
+.prop-row span:nth-child(2),.prop-row span:nth-child(3){font-family:var(--serif);font-style:italic;font-size:12px;color:var(--ink-2)}
+.prop-head{font-family:var(--mono);font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);border-bottom-color:var(--line)}
+.prop-head span:nth-child(2),.prop-head span:nth-child(3){font-family:var(--mono);font-style:normal;font-size:8.5px;letter-spacing:.1em;color:var(--faint)}
+.pair-list{display:flex;flex-direction:column}
+.pair-list div{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:8px 4px;border-bottom:1px solid rgba(151,170,199,.08);font-family:var(--serif);font-style:italic;font-size:12px;color:var(--ink-2)}
+.pair-list div span:first-child{color:var(--muted)}
+.pair-list div span:last-child{color:var(--cyan);text-align:right}
+.reference-note{font-size:10.5px;line-height:1.7;color:var(--faint);margin-top:14px}
+.formula-strip{display:flex;align-items:center;justify-content:center;gap:22px;margin-top:14px;padding:18px;border:1px solid var(--line);border-radius:12px;background:rgba(94,234,212,.025);font-size:10px;letter-spacing:.06em;color:var(--faint);text-transform:uppercase;flex-wrap:wrap}
+.formula-strip .math{font-size:18px;color:var(--cyan);text-transform:none;letter-spacing:0}
+
+/* ── myths / ending ────────────────────────────────────── */
+.myths{display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.myths details{border-bottom:1px solid var(--line);transition:background .25s}
+.myths details[open]{background:rgba(94,234,212,.022)}
+.myths summary{list-style:none;display:flex;align-items:center;gap:18px;padding:20px 8px;cursor:pointer;font-size:14px;color:var(--ink-2);transition:color .2s}
+.myths summary::-webkit-details-marker{display:none}
+.myths summary:hover{color:var(--ink)}
+.myths summary span{font-family:var(--mono);font-size:9.5px;color:var(--faint);letter-spacing:.08em;width:22px;flex:0 0 auto}
+.myths summary i{width:11px;height:11px;margin-left:auto;position:relative;flex:0 0 auto}
+.myths summary i::before,.myths summary i::after{content:"";position:absolute;background:var(--muted);transition:transform .25s}
+.myths summary i::before{left:0;right:0;top:5px;height:1px}
+.myths summary i::after{top:0;bottom:0;left:5px;width:1px}
+.myths details[open] summary i::after{transform:scaleY(0)}
+.myths details[open] summary{color:var(--cyan)}
+.myths details p{padding:0 48px 24px;font-size:12.5px;line-height:1.9;color:var(--muted);max-width:900px}
+.end-note{position:relative;text-align:center;max-width:820px;margin:80px auto 0;padding:50px 20px 0}
+.end-note .eyebrow{margin-bottom:18px}
+.end-note h2{font-size:clamp(26px,3.4vw,42px);line-height:1.3;margin-bottom:16px}
+.end-note>p{font-size:14px;color:var(--muted);margin-bottom:26px}
+.end-orb{position:relative;width:70px;height:70px;margin:0 auto 32px}
+.end-orb span{position:absolute;border-radius:50%;border:1px solid rgba(94,234,212,.3)}
+.end-orb span:nth-child(1){inset:0;animation:spin 12s linear infinite}
+.end-orb span:nth-child(1)::after{content:"";position:absolute;top:-2px;left:50%;width:4px;height:4px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+.end-orb span:nth-child(2){inset:14px;border-color:rgba(251,191,36,.3);animation:spin 8s linear infinite reverse}
+.end-orb span:nth-child(2)::after{content:"";position:absolute;bottom:-2px;left:50%;width:3px;height:3px;border-radius:50%;background:var(--gold);box-shadow:0 0 9px var(--gold)}
+.end-orb span:nth-child(3){inset:29px;background:radial-gradient(circle at 35% 30%,rgba(94,234,212,.9),rgba(94,234,212,.15));border:0;box-shadow:0 0 26px rgba(94,234,212,.35)}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── footer ────────────────────────────────────────────── */
+.site-footer{border-top:1px solid var(--line);padding:44px 0 36px;background:rgba(2,5,10,.4)}
+.site-footer .wrap{display:flex;align-items:flex-end;justify-content:space-between;gap:30px;flex-wrap:wrap}
+.footer-mark{display:flex;align-items:center;gap:14px}
+.footer-mark p{font-family:var(--serif);font-size:16px;color:var(--ink-2);font-style:italic}
+.footer-meta{display:flex;align-items:center;gap:22px;font-size:10.5px;color:var(--faint);letter-spacing:.03em}
+.footer-meta a{color:var(--muted);border-bottom:1px solid transparent;transition:color .2s,border-color .2s}
+.footer-meta a:hover{color:var(--cyan);border-color:rgba(94,234,212,.4)}
+
+/* ── responsive ────────────────────────────────────────── */
+@media (max-width:1080px){
+  .nav-links a{padding:8px 6px;font-size:12px}
+  .hero-grid{gap:36px}
+  .hero-meta{gap:26px}
+}
+@media (max-width:980px){
+  .menu-btn{display:grid}
+  .nav-links{display:none;position:fixed;top:74px;left:16px;right:16px;margin:0;padding:10px;border:1px solid var(--line-strong);border-radius:14px;background:rgba(8,12,20,.98);box-shadow:0 24px 60px rgba(0,0,0,.6);backdrop-filter:blur(20px);grid-template-columns:1fr 1fr;gap:2px}
+  .nav-links.open{display:grid}
+  .nav-links a{padding:11px 12px;font-size:13px;border-radius:8px}
+  .nav-links a.active::after{display:none}
+  .nav-links a.active{background:rgba(94,234,212,.08)}
+  .hero{min-height:auto;padding:112px 0 72px}
+  .hero-grid{grid-template-columns:1fr;gap:42px}
+  .hero-copy{max-width:720px}
+  .hero h1{font-size:clamp(44px,8.6vw,72px)}
+  .hero-visual{max-width:720px;width:100%}
+  #heroCanvas{height:clamp(300px,44vw,400px)}
+  .app-grid{grid-template-columns:1fr 1fr}
+  .audio-grid{grid-template-columns:1fr}
+  .audio-side{border-left:0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:18px 26px}
+  .audio-side .audio-tip{grid-column:1/-1}
+  .audio-side .play-block{grid-column:1/-1}
+  .volume-row{grid-column:1/-1}
+  .reference-grid{grid-template-columns:1fr}
+  .winding-grid{grid-template-columns:1fr}
+  .winding-cell+.winding-cell{border-left:0;border-top:1px solid var(--line)}
+  .dual-canvas{grid-template-columns:1fr}
+  .dual-cell+.dual-cell{border-left:0;border-top:1px solid var(--line)}
+}
+@media (max-width:760px){
+  .wrap{width:calc(100% - 32px)}
+  .chapter{padding:70px 0}
+  .section-head{grid-template-columns:1fr;gap:12px;margin-bottom:28px}
+  .chapter-no{font-size:38px;padding-top:0}
+  .section-title h2{margin-bottom:12px}
+  .section-lede{font-size:14px}
+  .panel-head{padding:11px 15px}
+  .panel-hint{display:none}
+  .controls{padding:16px;gap:14px 18px}
+  .panel-foot{flex-direction:column;align-items:flex-start;gap:6px;padding:12px 16px}
+  .foot-note{text-align:left}
+  .formula-line{font-size:12.5px}
+  .tri-grid{grid-template-columns:1fr}
+  .split-notes,.two-notes{grid-template-columns:1fr;gap:22px}
+  .insight{flex-direction:column;gap:12px;padding:18px}
+  .callout{padding:20px;gap:16px}
+  .cheat-grid{grid-template-columns:1fr}
+  .app-grid{grid-template-columns:1fr 1fr}
+  .h-440{height:330px}.h-460{height:350px}.h-430{height:360px}.h-300{height:250px}.h-320{height:270px}.h-500{height:410px}.h-540{height:440px}
+  .hero-meta{gap:22px;padding-top:20px}
+  .hero-meta strong{font-size:22px}
+  .frame-caption{font-size:10px;padding:9px 12px}
+  .frame-caption .mono{font-size:9px}
+  .hero-note{display:none}
+  .scroll-cue{display:none}
+  .myths details p{padding:0 20px 20px 40px}
+  .myths summary{padding:17px 6px;font-size:13px;gap:10px}
+  .end-note{margin-top:54px}
+  .audio-side{grid-template-columns:1fr}
+  .audio-side .play-block,.audio-side .audio-tip,.volume-row{grid-column:auto}
+  .prop-row{grid-template-columns:52px 1fr 1.2fr;font-size:10.5px}
+  .prop-row span:nth-child(2),.prop-row span:nth-child(3){font-size:11px}
+  .footer-meta{flex-direction:column;align-items:flex-start;gap:8px}
+  .section-head{margin-bottom:24px}
+  .winding-panel .h-300{height:240px}
+  #sum .canvas-box{height:380px}
+}
+@media (max-width:520px){
+  .hero h1{font-size:clamp(40px,12vw,56px)}
+  .hero-actions{flex-direction:column;align-items:stretch}
+  .btn{justify-content:center}
+  .hero-meta{justify-content:space-between;gap:10px}
+  .hero-meta div{min-width:0}
+  .hero-meta span{font-size:9.5px}
+  .app-grid{grid-template-columns:1fr}
+  .seg button{padding:6px 8px;font-size:11px}
+  .control{min-width:130px}
+  .controls > .control:not(.control-inline){flex:1 1 100%;min-width:0}
+  .h-440{height:300px}.h-460{height:320px}.h-430{height:330px}.h-500{height:380px}.h-540{height:400px}
+  .h-300{height:220px}.h-320{height:240px}.h-130{height:120px}.h-120{height:110px}
+  #sum .canvas-box{height:400px}
+  .chapter{padding:58px 0}
+  .cheat-card{padding:20px}
+  .math.big{font-size:19px}
+  .formula-strip{gap:12px}
+  .formula-strip .math{font-size:15px}
+  .audio-side{padding:16px}
+  .myths summary span{width:18px}
+}
+@media (max-width:980px) and (min-width:761px){
+  .winding-panel .h-300{height:280px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  .reveal{opacity:1;transform:none}
+}
+
+
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">跳到正文</a>
+<div class="progress" aria-hidden="true"><span id="progressBar"></span></div>
+
+<header class="nav" id="topnav">
+  <div class="nav-inner">
+    <a class="brand" href="#top" aria-label="回到顶部">
+      <span class="brand-symbol" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3.4v3M20.6 12h-3"/></svg>
+      </span>
+      <span class="brand-text">FOURIER<small>傅里叶指南</small></span>
+    </a>
+    <nav class="nav-links" id="navLinks" aria-label="章节导航">
+      <a href="#circle">旋转</a>
+      <a href="#sum">叠加</a>
+      <a href="#project">投影</a>
+      <a href="#transform">变换</a>
+      <a href="#filter">卷积</a>
+      <a href="#sampling">采样</a>
+      <a href="#stft">时频</a>
+      <a href="#dft">离散</a>
+      <a href="#audio">声音</a>
+      <a href="#apps">应用</a>
+      <a href="#cheatsheet">速查</a>
+      <a href="#myths">误区</a>
+    </nav>
+    <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="navLinks" aria-label="打开章节菜单">
+      <span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- ══════════════════ HERO ══════════════════ -->
+<section class="hero" id="top">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <p class="kicker"><span class="pulse-dot"></span> INTERACTIVE FIELD GUIDE · 2026</p>
+      <h1>把世界<br>拆成<span class="grad">一圈一圈</span><br>的旋转</h1>
+      <p class="lede">傅里叶变换不是一堵公式墙。它只做一件事：<strong>看一个信号里，藏着哪些转速不同的圆。</strong>从一根弦的振动，到 JPEG、Wi‑Fi 与黑洞照片，都是同一个动作。</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#circle">从直觉开始<span class="arrow">↓</span></a>
+        <a class="btn btn-ghost" href="#audio">直接听声音</a>
+      </div>
+      <div class="hero-meta">
+        <div><strong>9</strong><span>个交互实验</span></div>
+        <div><strong>2</strong><span>个等价的世界</span></div>
+        <div><strong>0</strong><span>行外部依赖</span></div>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <div class="hero-frame">
+        <canvas id="heroCanvas" role="img" aria-label="一个旋转的半径在竖直方向的投影，展开成一条向右延伸的正弦波"></canvas>
+        <div class="frame-caption">
+          <span><i class="dot cyan"></i>竖直投影 = 正弦波</span>
+          <span class="mono">θ = 2π f t</span>
+        </div>
+      </div>
+      <div class="hero-note">
+        <span class="mono muted">ROTATION → WAVE</span>
+        <p>一个圆，就是只有一种频率的世界。<br>多加几个圆，就能拼出任何形状。</p>
+      </div>
+    </div>
+  </div>
+  <div class="scroll-cue" aria-hidden="true"><span>SCROLL TO UNROLL</span><i></i></div>
+</section>
+
+<!-- ══════════════════ 01 CIRCLE ══════════════════ -->
+<section class="chapter" id="circle" data-nav="旋转">
+  <div class="wrap">
+    <header class="section-head reveal">
+      <div class="chapter-no">01</div>
+      <div class="section-title">
+        <p class="eyebrow">THE ATOM OF FOURIER</p>
+        <h2>一个圆，就是一个频率</h2>
+        <p class="section-lede">让一个点绕着圆周匀速转动，再只看它在竖直方向的影子——影子会上下往复，画出正弦波。转得越快，波越密；圆越大，波越高；从哪个角度出发，就是相位。</p>
+      </div>
+    </header>
+
+    <div class="panel reveal">
+      <div class="panel-head">
+        <span class="panel-label"><i class="dot cyan"></i>旋转 → 投影 → 波</span>
+        <span class="panel-hint">拖动滑块，或暂停后逐帧观察</span>
+      </div>
+      <div class="canvas-box h-440">
+        <canvas id="circleCanvas" role="img" aria-label="旋转半径的竖直或水平投影展开为正弦或余弦波"></canvas>
+        <div class="canvas-badge" id="circleBadge">ω = 2πf</div>
+      </div>
+      <div class="controls">
+        <label class="control">
+          <span class="control-label">振幅 A <b id="circleAOut">1.00</b></span>
+          <input type="range" id="circleA" min="0.2" max="1.6" step="0.01" value="1">
+        </label>
+        <label class="control">
+          <span class="control-label">频率 f <b id="circleFOut">0.60 Hz</b></span>
+          <input type="range" id="circleF" min="0.15" max="1.6" step="0.01" value="0.6">
+        </label>
+        <label class="control">
+          <span class="control-label">相位 φ <b id="circlePOut">0°</b></span>
+          <input type="range" id="circleP" min="0" max="6.2832" step="0.01" value="0">
+        </label>
+        <div class="control control-inline">
+          <span class="control-label">看哪个投影</span>
+          <div class="seg" role="group" aria-label="选择投影方向">
+            <button type="button" class="active" data-proj="sin">竖直 · sin</button>
+            <button type="button" data-proj="cos">水平 · cos</button>
+          </div>
+        </div>
+        <div class="control control-inline">
+          <span class="control-label">&nbsp;</span>
+          <button type="button" class="mini-btn" id="circlePlay" aria-pressed="true"><span class="ico">❚❚</span>暂停</button>
+        </div>
+      </div>
+      <div class="panel-foot">
+        <span id="circleFormula" class="formula-line">y(t) = 1.00 · sin(2π · 0.60 · t)</span>
+        <span class="foot-note">同一个点：竖直影子是 sin，水平影子是 cos，两者只差 90°。</span>
+      </div>
+    </div>
+
+    <div class="tri-grid reveal">
+      <article class="mini-card">
+        <span class="mini-index">A</span>
+        <h3>振幅 = 圆的半径</h3>
+        <p>决定这一频率「有多响」。在频谱图上，就是那根谱线的高度。</p>
+      </article>
+      <article class="mini-card">
+        <span class="mini-index">f</span>
+        <h3>频率 = 转速</h3>
+        <p>每秒转几圈，波就重复几次。它是频率轴上被标记的位置。</p>
+      </article>
+      <article class="mini-card">
+        <span class="mini-index">φ</span>
+        <h3>相位 = 出发角度</h3>
+        <p>决定波左右平移。两个同频波可以完全同相、反相，或错开任意角度。</p>
+      </article>
+    </div>
+
+    <aside class="insight reveal">
+      <span class="insight-mark">本质</span>
+      <p><strong>复指数 e<sup>iθ</sup> 不是一个陌生的数，而是「单位圆上角度为 θ 的点」。</strong>欧拉公式 e<sup>iθ</sup> = cos θ + i sin θ 把旋转拆成两个影子。傅里叶变换用 e<sup>−i2πft</sup> 当探针，本质上是在问：信号里有多少内容，正以 f 的转速、朝相反方向旋转？</p>
+    </aside>
+  </div>
+</section>
+
+<!-- ══════════════════ 02 SUM ══════════════════ -->
+<section class="chapter" id="sum" data-nav="叠加">
+  <div class="wrap">
+    <header class="section-head reveal">
+      <div class="chapter-no">02</div>
+      <div class="section-title">
+        <p class="eyebrow">EPICYCLES</p>
+        <h2>多几个圆，就能拼出世界</h2>
+        <p class="section-lede">把不同转速、不同大小的圆首尾相连，让最后一个笔尖作画。圆越多，能画出的形状越复杂。傅里叶级数说的正是：<em>任何周期信号，都是这些旋转的叠加。</em></p>
+      </div>
+    </header>
+
+    <div class="panel reveal">
+      <div class="panel-head">
+        <span class="panel-label"><i class="dot gold"></i>旋转的合唱</span>
+        <span class="panel-hint">左边圆链的竖直投影 = 右边的波形</span>
+      </div>
+      <div class="canvas-box h-460">
+        <canvas id="sumCanvas" role="img" aria-label="多个旋转的圆首尾相连，笔尖轨迹合成方波、锯齿波或三角波"></canvas>
+      </div>
+      <div class="controls">
+        <div class="control control-inline">
+          <span class="control-label">目标波形</span>
+          <div class="seg" id="sumPresets" role="group" aria-label="选择目标波形">
+            <button type="button" class="active" data-preset="square">方波</button>
+            <button type="button" data-preset="saw">锯齿波</button>
+            <button type="button" data-preset="triangle">三角波</button>
+            <button type="button" data-preset="random">随机音色</button>
+          </div>
+        </div>
+        <label class="control">
+          <span class="control-label">圆的数量 N <b id="sumNOut">5</b></span>
+          <input type="range" id="sumN" min="1" max="24" step="1" value="5">
+        </label>
+        <div class="control control-inline">
+          <span class="control-label">转速</span>
+          <div class="seg" role="group" aria-label="选择动画速度">
+            <button type="button" data-speed="0.6">慢</button>
+            <button type="button" class="active" data-speed="1">正常</button>
+            <button type="button" data-speed="2">快</button>
+          </div>
+        </div>
+        <div class="control control-inline">
+          <span class="control-label">&nbsp;</span>
+          <button type="button" class="mini-btn" id="sumPlay" aria-pressed="true"><span class="ico">❚❚</span>暂停</button>
+        </div>
+      </div>
+      <div class="panel-foot">
+        <span id="sumFormula" class="formula-line">f(t) = 4/π · [sin t + ⅓ sin 3t + ⅕ sin 5t + …]</span>
+        <span class="foot-note" id="sumNote">只用奇数次谐波，就得到了方波的骨架。</span>
+      </div>
+      <div class="spectrum-mini" id="sumSpectrum" aria-label="各次谐波的幅度"></div>
+    </div>
+
+    <div class="split-notes reveal">
+      <div>
+        <h3>为什么是圆，而不是别的形状？</h3>
+        <p>因为圆在求导、平移、相加时都保持是圆。它是「只含一个频率」的最纯粹对象。任何复杂的周期运动，都能被拆成一组转速成整数倍的圆周运动——这就是谐波。</p>
+      </div>
+      <div>
+        <h3>圆越多，就越像吗？</h3>
+        <p>在能量意义上，几乎处处收敛。但方波的跳变处永远会有约 9% 的过冲——增加圆的数量只会让过冲变窄，不会让它消失。这就是<strong>吉布斯现象</strong>。</p>
+      </div>
+      <div>
+        <h3>系数为什么越来越小？</h3>
+        <p>尖锐的拐角需要很高频的成分去「描边」。幅度按 1/n 衰减，说明转折越陡，高频越多。反过来，越平滑的信号，频谱衰减得越快。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ 03 PROJECT ══════════════════ -->
+<section class="chapter" id="project" data-nav="投影">
+  <div class="wrap">
+    <header class="section-head reveal">
+      <div class="chapter-no">03</div>
+      <div class="section-title">
+        <p class="eyebrow">THE WINDING MACHINE</p>
+        <h2>傅里叶变换，只是一次「缠绕」</h2>
+        <p class="section-lede">把信号画在纸上，按某个频率去扭它：如果信号里正好含有这个频率，扭完后它会在某一侧堆积，质心明显偏离原点；如果没有，它就会绕着原点转匀，互相抵消。<strong>质心离原点有多远，就是该频率的强度。</strong></p>
+      </div>
+    </header>
+
+    <div class="panel reveal winding-panel">
+      <div class="panel-head">
+        <span class="panel-label"><i class="dot pink"></i>缠绕机 · 手动调频</span>
+        <span class="panel-hint">信号 × e<sup>−i2πkt</sup>，再看质心</span>
+      </div>
+      <div class="winding-grid">
+        <div class="winding-cell">
+          <div class="cell-head"><span>信号 f(t)</span><span class="mono" id="windingSignalName">三音和弦</span></div>
+          <div class="canvas-box h-300"><canvas id="windingWave" role="img" aria-label="原始信号波形，一个游标沿时间移动"></canvas></div>
+        </div>
+        <div class="winding-cell">
+          <div class="cell-head"><span>缠绕轨迹</span><span class="mono">Re ↔ Im</span></div>
+          <div class="canvas-box h-300"><canvas id="windingCanvas" role="img" aria-label="信号被复指数缠绕后的轨迹与质心"></canvas></div>
+        </div>
+      </div>
+      <div class="spectrum-strip">
+        <div class="cell-head">
+          <span>频谱 |X(k)|</span>
+          <span class="mono">质心长度 → 谱线高度</span>
+        </div>
+        <div class="canvas-box h-130"><canvas id="windingSpectrum" role="img" aria-label="随探针频率变化的频谱曲线，负频率以虚线镜像显示"></canvas></div>
+      </div>
+      <div class="controls">
+        <div class="control control-inline">
+          <span class="control-label">换一个信号</span>
+          <div class="seg" id="windingSignals" role="group" aria-label="选择信号">
+            <button type="button" class="active" data-signal="chord">三音和弦</button>
+            <button type="button" data-signal="square">方波</button>
+            <button type="button" data-signal="pulse">窄脉冲</button>
+            <button type="button" data-signal="chirp">扫频</button>
+          </div>
+        </div>
+        <label class="control control-wide">
+          <span class="control-label">探针频率 k <b id="windingKOut">0.00 圈 / 窗口</b></span>
+          <input type="range" id="windingK" min="0" max="16" step="0.01" value="0">
+        </label>
+        <div class="control control-inline">
+          <span class="control-label">质心长度 <b id="windingMagOut">0.00</b></span>
+          <button type="button" class="mini-btn active" id="windingSweep" aria-pressed="true"><span class="ico">◉</span>自动扫描</button>
+        </div>
+      </div>
+      <div class="panel-foot">
+        <span class="formula-line">X(k) = ∫₀¹ f(t) · e<sup>−i2πkt</sup> dt &nbsp;→&nbsp; |X(k)|</span>
+        <span class="foot-note" id="windingHint">质心被甩得越远，说明这个转速越「对味」。</span>
+      </div>
+    </div>
+
+    <div class="two-notes reveal">
+      <article>
+        <h3>负频率是什么？</h3>
+        <p>不是负的能量，也不是「反物质频率」。e<sup>−i2πft</sup> 与 e<sup>+i2πft</sup> 只是相反方向的旋转。实信号的频谱左右对称，所以负半轴的信息是冗余的；但它让公式变得极其简洁，也让相位可以写成有方向的箭头。</p>
+      </article>
+      <article>
+        <h3>为什么是「积分」？</h3>
+        <p>积分就是连续版本的求和。把信号在每一刻的值，按一个旋转角度摆到复平面上，再求平均。某一频率的分量在所有时刻方向一致，越加越大；其他分量转满一圈，正负抵消。内积，就是「像不像」的度量。</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ 04 TRANSFORM ══════════════════ -->
+<section class="chapter" id="transform" data-nav="变换">
+  <div class="wrap">
+    <header class="section-head reveal">
+      <div class="chapter-no">04</div>
+      <div class="section-title">
+        <p class="eyebrow">FROM PERIODIC TO EVERYTHING</p>
+        <h2>把「周期」拿掉，就是傅里叶变换</h2>
+        <p class="section-lede">傅里叶级数处理每 T 秒重复一次的周期信号，频率只能取整数倍。让周期 T → ∞，谱线就挤成了连续曲线，求和变成积分——这就是傅里叶变换。它适用于<em>任何</em>信号，包括只响一次的脉冲。</p>
+      </div>
+    </header>
+
+    <div class="panel reveal">
+      <div class="panel-head">
+        <span class="panel-label"><i class="dot blue"></i>时域 ↔ 频域 · 同一个信号的两张照片</span>
+        <span class="panel-hint">左右图形的面积与位置严格对应</span>
+      </div>
+      <div class="dual-canvas">
+        <div class="dual-cell">
+          <div class="cell-head"><span>时域 x(t)</span><span class="mono">时间 / s</span></div>
+          <div class="canvas-box h-320"><canvas id="transformTime" role="img" aria-label="不同形状的时域脉冲信号"></canvas></div>
+        </div>
+        <div class="dual-cell">
+          <div class="cell-head"><span>频域 |X(f)|</span><span class="mono">频率 / Hz</span></div>
+          <div class="canvas-box h-320"><canvas id="transformFreq" role="img" aria-label="对应信号的频谱幅度，负频率左右对称"></canvas></div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="control control-inline">
+          <span class="control-label">换一个信号</span>
+          <div class="seg seg-wrap" id="transformPresets" role="group" aria-label="选择信号形状">
+            <button type="button" class="active" data-tf="rect">矩形脉冲</button>
+            <button type="button" data-tf="gauss">高斯脉冲</button>
+            <button type="button" data-tf="triangle">三角脉冲</button>
+            <button type="button" data-tf="exp">单边指数</button>
+            <button type="button" data-tf="mod">调幅脉冲</button>
+            <button type="button" data-tf="double">双脉冲</button>
+          </div>
+        </div>
+        <label class="control">
+          <span class="control-label"><span id="transformParamName">脉冲宽度</span> <b id="transformParamOut">1.20 s</b></span>
+          <input type="range" id="transformParam" min="0.4" max="2.4" step="0.02" value="1.2">
+        </label>
+        <div class="control control-inline">
+          <span class="control-label">时宽 × 带宽</span>
+          <span class="stat-pill" id="transformProduct">≥ 1 / 4π</span>
+        </div>
+      </div>
+      <div class="panel-foot">
+        <span class="formula-line" id="transformFormula">rect(t / τ) &nbsp;⟷&nbsp; τ · sinc(π f τ)</span>
+        <span class="foot-note" id="transformHint">时域越窄，频域越宽。</span>
+      </div>
+    </div>
+
+    <div class="callout reveal">
+      <div class="callout-icon">↔</div>
+      <div>
+        <h3>没有「更真实」的那一边</h3>
+        <p>时域和频域是同一份数学对象的两种坐标系。就像一首曲子可以写成波形，也可以写成乐谱：没有哪一种是本体，它们携带的信息完全等价（如果相位也保留的话）。你习惯看哪边，取决于你想解决什么问题。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ 05 FILTER ══════════════════ -->
+<section class="chapter" id="filter" data-nav="卷积">
+  <div class="wrap">
+    <header class="section-head reveal">
+      <div class="chapter-no">05</div>
+      <div class="section-title">
+        <p class="eyebrow">CONVOLUTION THEOREM</p>
+        <h2>滤波，就是在频域里做减法</h2>
+        <p class="section-lede">想去除高频噪声、让声音变闷、给图像磨皮？本质上都是同一件事：把频谱中某些频率的幅度压低。而<strong>频域相乘 = 时域卷积</strong>，这是傅里叶变换最有用的一条性质。</p>
+      </div>
+    </header>
+
+    <div class="panel reveal">
+      <div class="panel-head">
+        <span class="panel-label"><i class="dot gold"></i><span id="filterTypeName">理想低通滤波器</span></span>
+        <span class="panel-hint" id="filterHint">被截掉的频率越多，边缘振铃越明显</span>
+      </div>
+      <div class="canvas-box h-460"><canvas id="filterCanvas" role="img" aria-label="上图为方波经过低通滤波前后的波形，下图为对应频谱"></canvas></div>
+      <div class="controls">
+        <label class="control control-wide">
+          <span class="control-label"><span>截止频率 f<sub>c</sub></span> <b id="filterCutoffOut">24 Hz</b></span>
+          <input type="range" id="filterCutoff" min="8" max="200" step="1" value="24">
+        </label>
+        <div class="control control-inline">
+          <span class="control-label">保留成分</span>
+          <span class="stat-pill" id="filterHarmonics">基波 + 第 3 次谐波</span>
+        </div>
+        <div class="control control-inline">
+          <span class="control-label">&nbsp;</span>
+          <div class="seg" id="filterType" role="group" aria-label="滤波器类型">
+            <button type="button" class="active" data-filter="ideal">理想低通</button>
+            <button type="button" data-filter="rc">一阶 RC</button>
+            <button type="button" data-filter="butter">巴特沃斯 2 阶</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel-foot">
+        <span class="formula-line">y = x ∗ h &nbsp;⟷&nbsp; Y(f) = X(f) · H(f)</span>
+        <span class="foot-note" id="filterNote">理想低通 H(f) 是一个矩形，所以 h(t) 是 sinc；sinc 的旁瓣造成吉布斯振铃。</span>
+      </div>
+    </div>
+
+    <div class="split-notes reveal">
+      <div>
+        <h3>为什么平滑会「拖影」？</h3>
+        <p>时域卷积，就是把滤波器核（比如均值窗口）滑过信号，每个输出都是邻域的加权平均。邻域越宽，平滑越强，但峰值也被抹平、边缘被拖开。</p>
+      </div>
+      <div>
+        <h3>为什么截断会「振铃」？</h3>
+        <p>在频域突然把高频切为零，相当于乘以一个硬边矩形。它的逆变换是 sinc 函数，会向两边无限延伸。硬切得越狠，时域上的过冲与涟漪越明显——和方波的吉布斯现象同源。</p>
+      </div>
+      <div>
+        <h3>现实中的滤波器</h3>
+        <p>耳机均衡器、降噪、图像模糊、音频抗混叠，都是这一套。工程师会选用巴特沃斯、切比雪夫等平滑滚降的滤波器，用一点过渡带换取更少的振铃。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ 06 SAMPLING ══════════════════ -->
+<section class="chapter" id="sampling" data-nav="采样">
+  <div class="wrap">
+    <header class="section-head reveal">
+      <div class="chapter-no">06</div>
+      <div class="section-title">
+        <p class="eyebrow">NYQUIST–SHANNON</p>
+        <h2>采样：一瞬间的切片，能否还原整条波？</h2>
+        <p class="section-lede">把连续波每隔 T<sub>s</sub> 秒取一个点，得到一串数字。信息显然变少了——为什么 CD 还能还原出连续的声音？答案藏在频谱里：采样会让频谱以 f<sub>s</sub> 为周期复制。只要复制品不重叠，原信号就能被完美找回。</p>
+      </div>
+    </header>
+
+    <div class="panel reveal">
+      <div class="panel-head">
+        <span class="panel-label"><i class="dot cyan"></i>采样与混叠</span>
+        <span class="panel-hint">把采样率降下来，看看「假频率」如何出现</span>
+      </div>
+      <div class="canvas-box h-500"><canvas id="samplingCanvas" role="img" aria-label="连续正弦波、采样点、混叠后的表观波形，以及频率折叠标尺"></canvas></div>
+      <div class="controls">
+        <label class="control">
+          <span class="control-label">真实频率 f <b id="samplingFOut">7.0 Hz</b></span>
+          <input type="range" id="samplingF" min="0.5" max="18" step="0.1" value="7">
+        </label>
+        <label class="control">
+          <span class="control-label"><span>采样率 f<sub>s</sub></span> <b id="samplingFsOut">10.0 Hz</b></span>
+          <input type="range" id="samplingFs" min="2" max="40" step="0.2" value="10">
+        </label>
+        <div class="control control-inline">
+          <span class="control-label">状态</span>
+          <span class="stat-pill" id="samplingStatus">混叠：看到的频率是 3.0 Hz</span>
+        </div>
+      </div>
+      <div class="controls controls-presets">
+        <div class="control control-inline">
+          <span class="control-label">快速设置</span>
+          <div class="seg" id="samplingPresets" role="group" aria-label="采样预设">
+            <button type="button" data-f="3" data-fs="20">安全过采样</button>
+            <button type="button" data-f="4" data-fs="8">刚好临界</button>
+            <button type="button" data-f="7" data-fs="10" class="active">欠采样</button>
+            <button type="button" data-f="9" data-fs="8">严重混叠</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel-foot">
+        <span class="formula-line">f<sub>alias</sub> = | f − f<sub>s</sub> · round(f / f<sub>s</sub>) | &nbsp;&nbsp;·&nbsp;&nbsp; 完美重建要求 f<sub>s</sub> &gt; 2 f<sub>max</sub></span>
+        <span class="foot-note">采样频率的「折叠镜」在 f<sub>s</sub>/2 处。任何越过它的频率都会折回来，伪装成低频。</span>
+      </div>
+    </div>
+
+    <div class="two-notes reveal">
+      <article>
+        <h3>为什么是 44.1 kHz？</h3>
+        <p>人耳大约听到 20 kHz。按照 Nyquist 定理，采样率至少要 40 kHz。留出过渡带与历史兼容性后，CD 选择了 44.1 kHz。它不是随便的数字，而是「刚好够用 + 工程余量」。</p>
+      </article>
+      <article>
+        <h3>车轮为何倒转？</h3>
+        <p>电影每秒 24 帧，车轮的辐条转速若超过帧率的一半，就会在相邻帧间「走过头」，看起来像在倒转。这和音频混叠是同一个数学现象，只是发生在空间而非时间。</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ 07 STFT ══════════════════ -->
+<section class="chapter" id="stft" data-nav="时频">
+  <div class="wrap">
+    <header class="section-head reveal">
+      <div class="chapter-no">07</div>
+      <div class="section-title">
+        <p class="eyebrow">TIME MEETS FREQUENCY</p>
+        <h2>整首歌的频谱，听不出旋律</h2>
+        <p class="section-lede">对整段音乐做傅里叶变换，你会得到一张漂亮的频谱，却不知道每个音在什么时候出现。解决方案很朴素：<strong>切小段，分别做变换，再按时间排起来。</strong>这就是短时傅里叶变换（STFT）与频谱图。</p>
+      </div>
+    </header>
+
+    <div class="panel reveal">
+      <div class="panel-head">
+        <span class="panel-label"><i class="dot pink"></i>频谱图 · 时间 × 频率 × 强度</span>
+        <span class="panel-hint">窗口越长，频率越清楚，但时间越模糊</span>
+      </div>
+      <div class="canvas-box h-540"><canvas id="stftCanvas" role="img" aria-label="上方为声音波形与滑动窗口，下方为不同窗口长度下的频谱图"></canvas></div>
+      <div class="controls">
+        <div class="control control-inline">
+          <span class="control-label">声音</span>
+          <div class="seg" id="stftPresets" role="group" aria-label="选择声音">
+            <button type="button" class="active" data-snd="chirp">扫频哨声</button>
+            <button type="button" data-snd="chord">琶音和弦</button>
+            <button type="button" data-snd="beat">节奏鼓点</button>
+          </div>
+        </div>
+        <label class="control control-wide">
+          <span class="control-label">分析窗口 <b id="stftWinOut">125 ms</b></span>
+          <input type="range" id="stftWin" min="0" max="4" step="1" value="3">
+        </label>
+        <div class="control control-inline">
+          <span class="control-label">分辨率</span>
+          <span class="stat-pill" id="stftRes">Δf ≈ 8 Hz</span>
+        </div>
+      </div>
+      <div class="panel-foot">
+        <span class="formula-line">STFT：X(t, f) = ∫ x(τ) · w(τ − t) · e<sup>−i2πfτ</sup> dτ</span>
+        <span class="foot-note">时频不确定性不是仪器的缺陷，而是波的数学本质：Δt · Δf ≥ 1/4π。</span>
+      </div>
+    </div>
+
+    <aside class="insight reveal">
+      <span class="insight-mark">读图</span>
+      <p>横轴是时间，纵轴是频率，颜色是强度。一条向上爬的亮线是扫频；几根水平的亮线是和弦；垂直的亮带是鼓点，因为一瞬间的冲击包含所有频率。请来回拖动「分析窗口」，你会亲眼看到分辨率此消彼长。</p>
+    </aside>
+  </div>
+</section>
+
+<!-- ══════════════════ 08 DFT ══════════════════ -->
+<section class="chapter" id="dft" data-nav="离散">
+  <div class="wrap">
+    <header class="section-head reveal">
+      <div class="chapter-no">08</div>
+      <div class="section-title">
+        <p class="eyebrow">DISCRETE WORLD · LEAKAGE</p>
+        <h2>计算机只懂有限的点</h2>
+        <p class="section-lede">真实的傅里叶变换是积分，计算机做的是求和。把信号截成 N 个样本，再做离散傅里叶变换（DFT），就得到 N 个频率格点。问题是：如果信号的频率正好落在两个格点之间，能量就会「漏」到邻居身上——这叫<em>频谱泄漏</em>。</p>
+      </div>
+    </header>
+
+    <div class="panel reveal">
+      <div class="panel-head">
+        <span class="panel-label"><i class="dot blue"></i>DFT 的栅栏效应与窗函数</span>
+        <span class="panel-hint">先让频率落在格点上，再把它拖到格点之间</span>
+      </div>
+      <div class="canvas-box h-430"><canvas id="dftCanvas" role="img" aria-label="采样序列、DFT 频率格点与不同窗函数下的频谱泄漏"></canvas></div>
+      <div class="controls">
+        <label class="control">
+          <span class="control-label">频率（周期 / 窗口）<b id="dftFOut">8.00</b></span>
+          <input type="range" id="dftF" min="2" max="20" step="0.02" value="8">
+        </label>
+        <label class="control">
+          <span class="control-label">样本数 N <b id="dftNOut">64</b></span>
+          <input type="range" id="dftN" min="0" max="3" step="1" value="0">
+        </label>
+        <div class="control control-inline">
+          <span class="control-label">窗函数</span>
+          <div class="seg" id="dftWindow" role="group" aria-label="选择窗函数">
+            <button type="button" class="active" data-window="rect">矩形窗</button>
+            <button type="button" data-window="hann">Hann 窗</button>
+          </div>
+        </div>
+        <div class="control control-inline">
+          <span class="control-label">泄漏</span>
+          <span class="stat-pill" id="dftState">刚好落在格点上 · 无泄漏</span>
+        </div>
+      </div>
+      <div class="panel-foot">
+        <span class="formula-line">X[k] = Σ<sub>n=0</sub><sup>N−1</sup> x[n] · e<sup>−i2πkn/N</sup></span>
+        <span class="foot-note">FFT 不是另一种变换，只是把同样的 N 点 DFT 用 O(N log N) 算完。</span>
+      </div>
+    </div>
+
+    <div class="split-notes reveal">
+      <div>
+        <h3>为什么会有「栅栏」？</h3>
+        <p>DFT 只能报告 N 个等间隔频率上的强度：0、1/N、2/N……它看不见格点之间的世界。频率不落在格点上，能量就会按照 sinc 的形状扩散到邻居谱线。</p>
+      </div>
+      <div>
+        <h3>窗函数在做什么？</h3>
+        <p>直接截断等价于乘一个突然开始、突然结束的矩形窗，它的旁瓣很高。Hann 窗让两端平滑地归零，旁瓣被压低了，代价是主瓣变宽——又一次时间与频率的交换。</p>
+      </div>
+      <div>
+        <h3>如何减轻泄漏？</h3>
+        <p>选与分析时长匹配的窗、让感兴趣频率尽量落在格点上、增加样本数，或在允许时使用更精细的频率估计算法。现实中的频谱分析仪，面板上通常就有这几个按钮。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ 09 AUDIO ══════════════════ -->
+<section class="chapter" id="audio" data-nav="声音">
+  <div class="wrap">
+    <header class="section-head reveal">
+      <div class="chapter-no">09</div>
+      <div class="section-title">
+        <p class="eyebrow">HEAR THE SERIES</p>
+        <h2>画一个波，听见它的频谱</h2>
+        <p class="section-lede">音高由基频决定，音色由各次谐波的强弱与相位决定。下面这一格，是一个 440 Hz 的周期。你画出的任何形状，都会通过傅里叶级数拆解、再由 Web Audio 重新合成。<em>耳朵，是比眼睛更严格的傅里叶分析器。</em></p>
+      </div>
+    </header>
+
+    <div class="audio-lab panel reveal">
+      <div class="audio-grid">
+        <div class="audio-main">
+          <div class="cell-head">
+            <span>一个周期 · 可画</span>
+            <span class="mono" id="audioDrawState">拖动鼠标 / 手指绘制</span>
+          </div>
+          <div class="canvas-box h-300 draw-box">
+            <canvas id="audioWave" role="img" aria-label="可绘制的单周期波形，以及用有限谐波重新合成的波形"></canvas>
+            <div class="draw-overlay" id="drawOverlay"><span>✎</span> 在这里按住拖动，画一个周期</div>
+          </div>
+          <div class="cell-head spectrum-head"><span>谐波频谱</span><span class="mono">前 24 次谐波</span></div>
+          <div class="canvas-box h-120"><canvas id="audioSpectrum" role="img" aria-label="所绘波形的各次谐波幅度"></canvas></div>
+        </div>
+        <aside class="audio-side">
+          <div class="play-block">
+            <button type="button" class="play-btn" id="audioPlay" aria-label="播放或停止">
+              <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+              <svg class="icon-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>
+            </button>
+            <div class="play-meta">
+              <strong id="audioStatus">准备发声</strong>
+              <span id="audioSub">A4 · 440 Hz · 三角波</span>
+            </div>
+          </div>
+          <div class="side-group">
+            <div class="side-label"><span>保留谐波数</span><b id="audioNOut">10</b></div>
+            <input type="range" id="audioN" min="1" max="24" step="1" value="10" aria-label="保留谐波数">
+            <p class="tiny-note">减少谐波，边缘会变圆、声音变柔和；增加谐波，细节回来，也更接近你画的形状。</p>
+          </div>
+          <div class="side-group">
+            <div class="side-label"><span>预置音色</span></div>
+            <div class="preset-grid" id="audioPresets">
+              <button type="button" class="active" data-voice="triangle">三角波</button>
+              <button type="button" data-voice="square">方波</button>
+              <button type="button" data-voice="saw">锯齿波</button>
+              <button type="button" data-voice="organ">管风琴</button>
+              <button type="button" data-voice="bell">钟声</button>
+              <button type="button" data-voice="clear">清空重画</button>
+            </div>
+          </div>
+          <div class="volume-row">
+            <span>音量</span>
+            <input type="range" id="audioVol" min="0" max="100" step="1" value="22" aria-label="音量">
+          </div>
+          <p class="tiny-note audio-tip">提示：戴耳机、把音量调低。所有声音都在你的浏览器里实时合成。</p>
+        </aside>
+      </div>
+      <div class="panel-foot">
+        <span class="formula-line">音色 = 谐波幅度 + 相位：y(t) = Σ a<sub>n</sub> cos(nωt) + b<sub>n</sub> sin(nωt)</span>
+        <span class="foot-note">画得越「方」，高频越强；画得越「圆」，听起来越接近纯音。</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ 10 APPLICATIONS ══════════════════ -->
+<section class="chapter" id="apps" data-nav="应用">
+  <div class="wrap">
+    <header class="section-head reveal">
+      <div class="chapter-no">10</div>
+      <div class="section-title">
+        <p class="eyebrow">WHERE IT SHOWS UP</p>
+        <h2>同一个动作，藏在现代世界的每个角落</h2>
+        <p class="section-lede">你不需要成为数学家，才能使用傅里叶。每次听歌、拍照、连 Wi‑Fi、做核磁共振，背后都有旋转的圆在合唱。</p>
+      </div>
+    </header>
+
+    <div class="app-grid reveal">
+      <article class="app-card">
+        <div class="app-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3 12h2m2-5v10m3-14v18m3-15v12m3-8v4m3-6v8m3-5v2"/></svg></div>
+        <span class="app-tag">音频</span>
+        <h3>均衡器与降噪</h3>
+        <p>把低频、中频、高频拆开，单独调节。降噪耳机用频谱识别稳定的环境声，再把它减掉。</p>
+      </article>
+      <article class="app-card">
+        <div class="app-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18M14 14l3 3m0-3l-3 3"/></svg></div>
+        <span class="app-tag">图像</span>
+        <h3>JPEG 与图像压缩</h3>
+        <p>把图像切成 8×8 块做 DCT（傅里叶的近亲），丢掉人眼不敏感的高频。文件变小，肉眼几乎无感。</p>
+      </article>
+      <article class="app-card">
+        <div class="app-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 20V10m0 10h14M5 14h3m4-6v12m3-9v9m3-5v5"/><circle cx="17" cy="5" r="2.2"/></svg></div>
+        <span class="app-tag">通信</span>
+        <h3>Wi‑Fi、4G/5G、OFDM</h3>
+        <p>把一条高速数据流分摊到大量正交子载波上。正交，就是让它们的内积为零，互不干扰。</p>
+      </article>
+      <article class="app-card">
+        <div class="app-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3.5v3m0 11v3M3.5 12h3m11 0h3"/></svg></div>
+        <span class="app-tag">医学</span>
+        <h3>MRI 核磁共振</h3>
+        <p>扫描仪采集的原始数据叫 k 空间，本质上就是频域。一次二维逆傅里叶变换，图像才浮现。</p>
+      </article>
+      <article class="app-card">
+        <div class="app-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 20l6-8 4 5 3-4 3 7M4 20h16"/><circle cx="17" cy="5" r="2"/><path d="M12 8l2-1"/></svg></div>
+        <span class="app-tag">天文</span>
+        <h3>射电干涉与黑洞照片</h3>
+        <p>多台望远镜同时观测同一个源，再用傅里叶综合孔径还原图像。人类第一张黑洞照片，就是一次逆变换。</p>
+      </article>
+      <article class="app-card">
+        <div class="app-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(35 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(-35 12 12)"/><circle cx="12" cy="12" r="1.6"/></svg></div>
+        <span class="app-tag">物理</span>
+        <h3>量子力学与不确定性</h3>
+        <p>位置空间与动量空间互为傅里叶对偶。粒子的位置越确定，动量就越弥散——这不是测量技术的锅。</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ 11 CHEATSHEET ══════════════════ -->
+<section class="chapter" id="cheatsheet" data-nav="速查">
+  <div class="wrap">
+    <header class="section-head reveal">
+      <div class="chapter-no">11</div>
+      <div class="section-title">
+        <p class="eyebrow">ONE-PAGE REFERENCE</p>
+        <h2>把整页折成四张卡片</h2>
+        <p class="section-lede">理解之后，公式只是对直觉的压缩。下面这份速查保留最常用的骨架，右边可以单独截屏带走。</p>
+      </div>
+    </header>
+
+    <div class="cheat-grid">
+      <article class="cheat-card reveal">
+        <div class="cheat-kicker">THE BRIDGE · 旋转语言</div>
+        <h3>欧拉公式与复指数</h3>
+        <div class="math big">e<sup>iθ</sup> = cos θ + i sin θ</div>
+        <div class="math">|e<sup>iθ</sup>| = 1 &nbsp;·&nbsp; e<sup>iπ</sup> + 1 = 0</div>
+        <p>复指数 = 单位圆上的旋转。乘以 e<sup>iθ</sup> 就是逆时针转 θ；乘以 e<sup>−iθ</sup> 就是顺时针转。</p>
+      </article>
+
+      <article class="cheat-card reveal">
+        <div class="cheat-kicker">FOURIER SERIES · 周期世界</div>
+        <h3>傅里叶级数</h3>
+        <div class="math">f(t) = Σ<sub>k=−∞</sub><sup>∞</sup> c<sub>k</sub> e<sup>i2πkt/T</sup></div>
+        <div class="math small">c<sub>k</sub> = 1/T ∫<sub>0</sub><sup>T</sup> f(t) e<sup>−i2πkt/T</sup> dt</div>
+        <p>周期 T 的信号，只能用 k/T 这些离散频率。c<sub>k</sub> 是复数：长度是幅度，角度是相位。</p>
+      </article>
+
+      <article class="cheat-card reveal">
+        <div class="cheat-kicker">FOURIER TRANSFORM · 连续世界</div>
+        <h3>傅里叶变换对</h3>
+        <div class="math">X(f) = ∫<sub>−∞</sub><sup>∞</sup> x(t) e<sup>−i2πft</sup> dt</div>
+        <div class="math">x(t) = ∫<sub>−∞</sub><sup>∞</sup> X(f) e<sup>i2πft</sup> df</div>
+        <p>正变换：把时间切片摆到复平面上，看每个频率的质心。逆变换：把所有旋转加回去。系数 1/2π 的写法取决于用 f 还是 ω。</p>
+      </article>
+
+      <article class="cheat-card reveal">
+        <div class="cheat-kicker">SAMPLING · 数字世界</div>
+        <h3>采样定理</h3>
+        <div class="math">f<sub>s</sub> &gt; 2 f<sub>max</sub></div>
+        <div class="math small">X<sub>s</sub>(f) = f<sub>s</sub> Σ<sub>n</sub> X(f − n f<sub>s</sub>)</div>
+        <p>采样后频谱以 f<sub>s</sub> 为周期复制。若不重叠（最高频率小于 f<sub>s</sub>/2），可用理想低通完美重建；否则发生混叠。</p>
+      </article>
+    </div>
+
+    <div class="reference-grid reveal">
+      <div class="reference-block">
+        <h3>最有用的七条性质</h3>
+        <div class="prop-table">
+          <div class="prop-row prop-head"><span>性质</span><span>时域</span><span>频域</span></div>
+          <div class="prop-row"><span>线性</span><span>a x + b y</span><span>a X + b Y</span></div>
+          <div class="prop-row"><span>时移</span><span>x(t − t₀)</span><span>X(f) e<sup>−i2πft₀</sup></span></div>
+          <div class="prop-row"><span>缩放</span><span>x(at)</span><span>1/|a| · X(f/a)</span></div>
+          <div class="prop-row"><span>调制</span><span>x(t) cos(2πf₀t)</span><span>½[X(f−f₀)+X(f+f₀)]</span></div>
+          <div class="prop-row"><span>卷积</span><span>x ∗ h</span><span>X · H</span></div>
+          <div class="prop-row"><span>微分</span><span>x′(t)</span><span>i2πf · X(f)</span></div>
+          <div class="prop-row"><span>帕塞瓦尔</span><span>∫ |x|² dt</span><span>∫ |X|² df</span></div>
+        </div>
+      </div>
+      <div class="reference-block">
+        <h3>值得记住的变换对</h3>
+        <div class="pair-list">
+          <div><span>矩形</span><span>sinc</span></div>
+          <div><span>高斯</span><span>高斯</span></div>
+          <div><span>三角</span><span>sinc²</span></div>
+          <div><span>常数 1</span><span>δ(f)</span></div>
+          <div><span>δ(t)</span><span>常数 1</span></div>
+          <div><span>e<sup>−at</sup>u(t)</span><span>1/(a+i2πf)</span></div>
+          <div><span>cos(2πf₀t)</span><span>½[δ(f−f₀)+δ(f+f₀)]</span></div>
+          <div><span>冲激串</span><span>冲激串</span></div>
+        </div>
+        <p class="reference-note">sinc(x) = sin(πx)/(πx)。时域越窄 ↔ 频域越宽；时域越平滑 ↔ 高频衰减越快。</p>
+      </div>
+    </div>
+
+    <div class="formula-strip reveal">
+      <span>不确定性</span>
+      <div class="math">Δt · Δf ≥ 1 / 4π</div>
+      <span>高斯脉冲取等号</span>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════ 12 MYTHS ══════════════════ -->
+<section class="chapter" id="myths" data-nav="误区">
+  <div class="wrap">
+    <header class="section-head reveal">
+      <div class="chapter-no">12</div>
+      <div class="section-title">
+        <p class="eyebrow">COMMON TRAPS</p>
+        <h2>六个容易卡住的误解</h2>
+        <p class="section-lede">很多困惑不是因为数学难，而是因为比喻用错了。逐条拆掉它们。</p>
+      </div>
+    </header>
+
+    <div class="myths reveal">
+      <details>
+        <summary><span>01</span>「傅里叶变换把信号变成了另一种东西」<i></i></summary>
+        <p>并没有。它只是换了一组坐标来描述同一个对象。就像同一座城市，可以用经纬度表示，也可以用「从广场向东走多远」表示。信息没有增减，只是排列方式变了（相位必须保留）。</p>
+      </details>
+      <details>
+        <summary><span>02</span>「负频率是负的能量 / 反物质」<i></i></summary>
+        <p>负频率只是相反方向的旋转，来源于 e<sup>±iθ</sup> 的对称性。对实信号，正负频率的幅度镜像相等，所以工程师常只看正半轴。但丢掉负频率，就无法正确重建相位。</p>
+      </details>
+      <details>
+        <summary><span>03</span>「只有周期信号才能做傅里叶」<i></i></summary>
+        <p>周期信号用傅里叶<em>级数</em>，得到离散谱线；非周期信号用傅里叶<em>变换</em>，得到连续频谱。周期趋于无穷时，离散谱线无限密集，就变成连续谱。两者是同一个故事的两个极限。</p>
+      </details>
+      <details>
+        <summary><span>04</span>「有幅度谱就能重建信号」<i></i></summary>
+        <p>不能。幅度谱丢了相位，而相位决定各部分如何对齐。只保留幅度、相位置零，通常会得到一团对称的、听不出原意的信号。图像里相位往往比幅度更重要。</p>
+      </details>
+      <details>
+        <summary><span>05</span>「频谱分辨率越高越好」<i></i></summary>
+        <p>提高频率分辨率需要更长的观察窗口，这会牺牲时间定位。反过来也一样。时频图上的每个亮点都受 Δt·Δf 约束，没有免费午餐。选择多长的窗口，取决于你想看清「哪个音」还是「什么时候响」。</p>
+      </details>
+      <details>
+        <summary><span>06</span>「吉布斯过冲是画图错误 / 加更多项就好了」<i></i></summary>
+        <p>增加项数会让过冲区域变窄，但峰值始终约为跳变幅度的 9%，不会消失。这是用连续正弦去逼近不连续点的必然结果。工程上通过加窗、滤波或接受有限精度来处理它。</p>
+      </details>
+    </div>
+
+    <div class="end-note reveal">
+      <div class="end-orb" aria-hidden="true"><span></span><span></span><span></span></div>
+      <p class="eyebrow">THE WHOLE PICTURE</p>
+      <h2>时域告诉你「发生了什么」<br>频域告诉你「由什么组成」</h2>
+      <p>而傅里叶变换，就是那台让你在两句话之间来回翻译的机器。</p>
+      <a class="btn btn-primary" href="#top">再看一遍旋转<span class="arrow">↑</span></a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-mark">
+      <span class="brand-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3.4v3M20.6 12h-3"/></svg></span>
+      <p>一切信号，都是旋转的合唱。</p>
+    </div>
+    <div class="footer-meta">
+      <span>所有图形由 Canvas 实时计算 · 无外部依赖</span>
+      <a href="#top">回到顶部 ↑</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* Core utilities: canvas fitting, animation, math, drawing, FFT. */
+(() => {
+  'use strict';
+
+  const TAU = Math.PI * 2;
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const invLerp = (a, b, v) => (v - a) / (b - a || 1);
+  const smooth = t => t * t * (3 - 2 * t);
+  const mod = (v, n) => ((v % n) + n) % n;
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const colors = {
+    cyan: '#5eead4', teal: '#2dd4bf', blue: '#7dd3fc', violet: '#a78bfa',
+    pink: '#f0abfc', gold: '#fbbf24', red: '#fb7185', clay: '#f5c76a',
+    ink: '#eef3fb', text: '#c7d2e3', muted: '#8d9bb2', faint: '#5c6a80',
+    line: 'rgba(151,170,199,.16)', faintLine: 'rgba(151,170,199,.08)'
+  };
+  const rgba = (hex, a) => {
+    const h = hex.replace('#', '');
+    const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  };
+
+  /* ── canvas fitting with device pixel ratio ───────────── */
+  function fitCanvas(id) {
+    const canvas = document.getElementById(id);
+    if (!canvas) return null;
+    const ctx = canvas.getContext('2d');
+    const state = { canvas, ctx, w: 0, h: 0, dpr: 1, onResize: null, resize: null };
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width < 2 || rect.height < 2) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.round(rect.width), h = Math.round(rect.height);
+      if (state.w === w && state.h === h && state.dpr === dpr) return;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      state.w = w; state.h = h; state.dpr = dpr;
+      if (state.onResize) state.onResize();
+    }
+
+    state.resize = resize;
+    new ResizeObserver(resize).observe(canvas);
+    window.addEventListener('resize', resize, { passive: true });
+    resize();
+    requestAnimationFrame(resize);
+    return state;
+  }
+
+  /* ── visibility-aware animation ────────────────────────── */
+  function animate(el, draw, opts = {}) {
+    if (!el) return null;
+    const autoplay = opts.autoplay !== false;
+    let playing = autoplay;
+    let visible = false;
+    let raf = 0;
+    let last = 0;
+    let started = false;
+
+    const io = new IntersectionObserver(entries => {
+      visible = entries[0].isIntersecting;
+      if (visible && playing) kick();
+    }, { rootMargin: '80px 0px', threshold: 0.01 });
+    io.observe(el);
+
+    function kick() {
+      if (raf || !visible || !playing || document.hidden) return;
+      last = performance.now();
+      raf = requestAnimationFrame(tick);
+    }
+    function tick(now) {
+      raf = 0;
+      if (!visible || !playing || document.hidden) return;
+      const dt = clamp((now - last) / 1000, 0, 0.05);
+      last = now;
+      if (draw) draw(dt);
+      raf = requestAnimationFrame(tick);
+    }
+    function play() {
+      playing = true;
+      started = true;
+      kick();
+    }
+    function pause() {
+      playing = false;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      if (draw) draw(0);
+    }
+    function redraw() { if (draw) draw(0); }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && visible && playing) kick();
+    });
+    if (autoplay) requestAnimationFrame(() => { started = true; kick(); });
+    else requestAnimationFrame(redraw);
+
+    return {
+      play, pause, redraw,
+      get playing() { return playing; },
+      get visible() { return visible; }
+    };
+  }
+
+  /* ── controls helpers ──────────────────────────────────── */
+  function bindRange(id, onChange) {
+    const input = document.getElementById(id);
+    if (!input) return null;
+    function fill() {
+      const min = parseFloat(input.min) || 0;
+      const max = parseFloat(input.max) || 100;
+      const pct = ((parseFloat(input.value) - min) / (max - min || 1)) * 100;
+      input.style.setProperty('--pct', pct + '%');
+    }
+    function handle() { fill(); if (onChange) onChange(parseFloat(input.value), input); }
+    input.addEventListener('input', handle);
+    fill();
+    return {
+      input,
+      fill,
+      handle,
+      set(v, silent = true) {
+        input.value = v;
+        fill();
+        if (!silent && onChange) onChange(parseFloat(input.value), input);
+      }
+    };
+  }
+
+  function segmented(id, onChange) {
+    const root = document.getElementById(id);
+    if (!root) return null;
+    root.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn || btn.disabled || !root.contains(btn)) return;
+      root.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      if (onChange) onChange(btn.dataset, btn);
+    });
+    return {
+      root,
+      set(key) {
+        root.querySelectorAll('button').forEach(b => {
+          const match = Object.values(b.dataset).includes(String(key));
+          b.classList.toggle('active', match);
+        });
+      },
+      active() {
+        const b = root.querySelector('button.active');
+        return b ? { ...b.dataset } : {};
+      }
+    };
+  }
+
+  /* ── drawing helpers ───────────────────────────────────── */
+  function clear(cx, w, h) { cx.clearRect(0, 0, w, h); }
+
+  function line(cx, x1, y1, x2, y2, color = colors.faintLine, width = 1, dash = null) {
+    cx.save();
+    cx.beginPath();
+    cx.strokeStyle = color;
+    cx.lineWidth = width;
+    if (dash) cx.setLineDash(dash);
+    cx.moveTo(x1, y1);
+    cx.lineTo(x2, y2);
+    cx.stroke();
+    cx.restore();
+  }
+
+  function polyline(cx, pts, color, width = 1.5, dash = null) {
+    if (!pts.length) return;
+    cx.save();
+    cx.beginPath();
+    cx.strokeStyle = color;
+    cx.lineWidth = width;
+    cx.lineJoin = 'round';
+    cx.lineCap = 'round';
+    if (dash) cx.setLineDash(dash);
+    cx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) cx.lineTo(pts[i][0], pts[i][1]);
+    cx.stroke();
+    cx.restore();
+  }
+
+  function dot(cx, x, y, r, color, glow = 0) {
+    cx.save();
+    if (glow) { cx.shadowColor = color; cx.shadowBlur = glow; }
+    cx.fillStyle = color;
+    cx.beginPath();
+    cx.arc(x, y, r, 0, TAU);
+    cx.fill();
+    cx.restore();
+  }
+
+  function ring(cx, x, y, r, color, width = 1, dash = null) {
+    cx.save();
+    cx.beginPath();
+    cx.strokeStyle = color;
+    cx.lineWidth = width;
+    if (dash) cx.setLineDash(dash);
+    cx.arc(x, y, Math.max(0, r), 0, TAU);
+    cx.stroke();
+    cx.restore();
+  }
+
+  function label(cx, str, x, y, color = colors.faint, size = 10, align = 'left', font = null) {
+    cx.save();
+    cx.fillStyle = color;
+    cx.font = font || `${size}px "Cascadia Code", Consolas, monospace`;
+    cx.textAlign = align;
+    cx.textBaseline = 'middle';
+    cx.fillText(str, x, y);
+    cx.restore();
+  }
+
+  function roundRectPath(cx, x, y, w, h, r) {
+    const rr = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+    cx.beginPath();
+    cx.moveTo(x + rr, y);
+    cx.arcTo(x + w, y, x + w, y + h, rr);
+    cx.arcTo(x + w, y + h, x, y + h, rr);
+    cx.arcTo(x, y + h, x, y, rr);
+    cx.arcTo(x, y, x + w, y, rr);
+    cx.closePath();
+  }
+
+  function fillArea(cx, pts, baseline, color) {
+    if (!pts.length) return;
+    cx.save();
+    cx.beginPath();
+    cx.moveTo(pts[0][0], baseline);
+    for (const p of pts) cx.lineTo(p[0], p[1]);
+    cx.lineTo(pts[pts.length - 1][0], baseline);
+    cx.closePath();
+    cx.fillStyle = color;
+    cx.fill();
+    cx.restore();
+  }
+
+  function grid(cx, x, y, w, h, stepX, stepY, color = 'rgba(151,170,199,.065)') {
+    cx.save();
+    cx.strokeStyle = color;
+    cx.lineWidth = 1;
+    cx.beginPath();
+    const sx = Math.max(8, stepX), sy = Math.max(8, stepY);
+    for (let gx = x; gx <= x + w + 0.5; gx += sx) { cx.moveTo(gx, y); cx.lineTo(gx, y + h); }
+    for (let gy = y; gy <= y + h + 0.5; gy += sy) { cx.moveTo(x, gy); cx.lineTo(x + w, gy); }
+    cx.stroke();
+    cx.restore();
+  }
+
+  function axis(cx, x1, y1, x2, y2, color = colors.line) {
+    line(cx, x1, y1, x2, y2, color, 1);
+  }
+
+  function arrow(cx, x1, y1, x2, y2, color, width = 1.3, head = 5) {
+    line(cx, x1, y1, x2, y2, color, width);
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    cx.save();
+    cx.fillStyle = color;
+    cx.beginPath();
+    cx.moveTo(x2, y2);
+    cx.lineTo(x2 - head * Math.cos(ang - 0.45), y2 - head * Math.sin(ang - 0.45));
+    cx.lineTo(x2 - head * Math.cos(ang + 0.45), y2 - head * Math.sin(ang + 0.45));
+    cx.closePath();
+    cx.fill();
+    cx.restore();
+  }
+
+  function withGlow(cx, color, blur, fn) {
+    cx.save();
+    cx.shadowColor = color;
+    cx.shadowBlur = blur;
+    fn();
+    cx.restore();
+  }
+
+  /* ── FFT (iterative radix-2) ───────────────────────────── */
+  function fft(re, im, inverse = false) {
+    const n = re.length;
+    if (!n || (n & (n - 1)) !== 0) throw new Error('FFT length must be a power of two');
+    for (let i = 1, j = 0; i < n; i++) {
+      let bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) {
+        [re[i], re[j]] = [re[j], re[i]];
+        [im[i], im[j]] = [im[j], im[i]];
+      }
+    }
+    for (let len = 2; len <= n; len <<= 1) {
+      const ang = (inverse ? TAU : -TAU) / len;
+      const wr = Math.cos(ang), wi = Math.sin(ang);
+      for (let i = 0; i < n; i += len) {
+        let cr = 1, ci = 0;
+        for (let j = 0; j < len / 2; j++) {
+          const ur = re[i + j], ui = im[i + j];
+          const vr = re[i + j + len / 2] * cr - im[i + j + len / 2] * ci;
+          const vi = re[i + j + len / 2] * ci + im[i + j + len / 2] * cr;
+          re[i + j] = ur + vr; im[i + j] = ui + vi;
+          re[i + j + len / 2] = ur - vr; im[i + j + len / 2] = ui - vi;
+          const ncr = cr * wr - ci * wi;
+          ci = cr * wi + ci * wr;
+          cr = ncr;
+        }
+      }
+    }
+    if (inverse) {
+      for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+    }
+  }
+
+  function isPow2(n) { return n > 0 && (n & (n - 1)) === 0; }
+
+  function fmt(v, d = 2, pad = false) {
+    const s = Number(v).toFixed(d);
+    return pad && Math.abs(v) < 1 ? (v < 0 ? '-' : '+') + s.replace('-', '') : s;
+  }
+
+  window.FX = {
+    TAU, PI: Math.PI, clamp, lerp, invLerp, smooth, mod, prefersReduced, colors, rgba,
+    fitCanvas, animate, bindRange, segmented, clear, line, polyline, dot, ring, label,
+    roundRectPath, fillArea, grid, axis, arrow, withGlow, fft, isPow2, fmt
+  };
+})();
+
+</script>
+<script>
+/* Hero + 01: rotation, projection, sine. */
+(() => {
+  'use strict';
+  const F = window.FX;
+  const { TAU, clamp, colors } = F;
+  if (!F) return;
+
+  /* ═════════ HERO ═════════ */
+  (function hero() {
+    const cv = F.fitCanvas('heroCanvas');
+    if (!cv) return;
+    let phase = 0.55;
+
+    function draw(dt) {
+      const { ctx, w, h } = cv;
+      if (!w || !h) return;
+      phase += dt * 1.0;
+      F.clear(ctx, w, h);
+
+      const compact = w < 520;
+      const baseR = Math.min(h * 0.29, w * (compact ? 0.155 : 0.17), 118);
+      const cx = Math.max(baseR + 24, w * 0.245);
+      const cy = h * 0.49;
+      const x0 = cx + baseR + (compact ? 20 : 30);
+      const endX = w - 18;
+      const periodPx = clamp((endX - x0) / 1.55, 76, 270);
+      const pixPerRad = periodPx / TAU;
+      const theta = phase;
+
+      // orbit guides
+      F.ring(ctx, cx, cy, baseR, 'rgba(94,234,212,.09)', 1);
+      F.ring(ctx, cx, cy, baseR * 0.55, 'rgba(151,170,199,.06)', 1);
+      F.ring(ctx, cx, cy, baseR, 'rgba(94,234,212,.2)', 1.1);
+
+      // axes
+      F.line(ctx, cx - baseR - 12, cy, cx + baseR + 12, cy, 'rgba(151,170,199,.18)', 1);
+      F.line(ctx, cx, cy - baseR - 12, cx, cy + baseR + 12, 'rgba(151,170,199,.18)', 1);
+      if (!compact) F.label(ctx, 'Re', cx + baseR + 15, cy + 1, 'rgba(151,170,199,.5)', 8.5);
+      F.label(ctx, 'Im', cx - 2, cy - baseR - 18, 'rgba(151,170,199,.5)', 8.5, 'center');
+
+      // circle ticks
+      for (let i = 0; i < 12; i++) {
+        const a = i / 12 * TAU;
+        const r1 = baseR - (i % 3 === 0 ? 5 : 2.5);
+        F.line(ctx, cx + Math.cos(a) * r1, cy - Math.sin(a) * r1,
+          cx + Math.cos(a) * baseR, cy - Math.sin(a) * baseR,
+          i % 3 === 0 ? 'rgba(94,234,212,.35)' : 'rgba(151,170,199,.14)', 1);
+      }
+
+      const px = cx + Math.cos(theta) * baseR;
+      const py = cy - Math.sin(theta) * baseR;
+
+      // radius
+      const grad = ctx.createLinearGradient(cx, cy, px, py);
+      grad.addColorStop(0, 'rgba(94,234,212,.15)');
+      grad.addColorStop(1, 'rgba(94,234,212,.95)');
+      F.withGlow(ctx, 'rgba(94,234,212,.55)', 12, () => {
+        ctx.beginPath();
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 1.5;
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+      });
+
+      // projection guide
+      F.line(ctx, px, py, x0, py, 'rgba(94,234,212,.22)', 1, [2, 5]);
+      F.line(ctx, px, py, px, cy, 'rgba(94,234,212,.16)', 1, [2, 5]);
+      F.dot(ctx, px, py, 3.4, colors.cyan, 16);
+      F.dot(ctx, cx, cy, 1.8, 'rgba(238,243,251,.55)');
+
+      // sine wave: newest at x0, history extends right
+      const pts = [];
+      for (let x = x0; x <= endX; x += 2) {
+        const th = theta - (x - x0) / pixPerRad;
+        pts.push([x, cy - baseR * Math.sin(th)]);
+      }
+      const wg = ctx.createLinearGradient(x0, 0, endX, 0);
+      wg.addColorStop(0, 'rgba(94,234,212,.95)');
+      wg.addColorStop(0.5, 'rgba(125,211,252,.8)');
+      wg.addColorStop(1, 'rgba(167,139,250,.5)');
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], cy);
+      for (const p of pts) ctx.lineTo(p[0], p[1]);
+      ctx.lineTo(pts[pts.length - 1][0], cy);
+      ctx.closePath();
+      const fg = ctx.createLinearGradient(0, cy - baseR, 0, cy + baseR);
+      fg.addColorStop(0, 'rgba(94,234,212,.12)');
+      fg.addColorStop(0.5, 'rgba(94,234,212,.02)');
+      fg.addColorStop(1, 'rgba(94,234,212,.1)');
+      ctx.fillStyle = fg;
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.strokeStyle = wg;
+      ctx.lineWidth = 1.6;
+      ctx.lineJoin = 'round';
+      ctx.shadowColor = 'rgba(94,234,212,.35)';
+      ctx.shadowBlur = 8;
+      ctx.stroke();
+      ctx.restore();
+
+      F.line(ctx, x0, cy - baseR - 6, x0, cy + baseR + 6, 'rgba(94,234,212,.15)', 1, [2, 4]);
+      F.dot(ctx, x0, cy - baseR * Math.sin(theta), 2.8, colors.blue, 10);
+      F.label(ctx, '← 时间', endX - 2, h - 14, 'rgba(151,170,199,.42)', 8.5, 'right');
+      F.label(ctx, '一圈 = 一个周期', cx, cy + baseR + 28, 'rgba(151,170,199,.42)', 8.5, 'center');
+    }
+
+    F.animate(cv.canvas, draw, { autoplay: true });
+  })();
+
+  /* ═════════ 01 · PHASOR ═════════ */
+  (function phasor() {
+    const cv = F.fitCanvas('circleCanvas');
+    if (!cv) return;
+    const $ = id => document.getElementById(id);
+    const inputA = $('circleA'), inputF = $('circleF'), inputP = $('circleP');
+    const outA = $('circleAOut'), outF = $('circleFOut'), outP = $('circlePOut');
+    const badge = $('circleBadge'), formula = $('circleFormula');
+    const playBtn = $('circlePlay');
+    if (!cv || !inputA || !inputF || !inputP) return;
+
+    let t = 0;
+    let mode = 'sin';
+    let playing = true;
+
+    const rangeA = F.bindRange('circleA', () => updateText());
+    const rangeF = F.bindRange('circleF', () => updateText());
+    const rangeP = F.bindRange('circleP', () => updateText());
+
+    const anim = F.animate(cv.canvas, (dt) => {
+      t += dt;
+      draw();
+    }, { autoplay: true });
+
+
+    document.querySelectorAll('[data-proj]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        mode = btn.dataset.proj;
+        document.querySelectorAll('[data-proj]').forEach(b => b.classList.toggle('active', b === btn));
+        updateText();
+        anim.redraw();
+      });
+    });
+
+    if (playBtn) {
+      playBtn.addEventListener('click', () => {
+        playing = !playing;
+        if (playing) {
+          anim.play();
+          playBtn.innerHTML = '<span class="ico">❚❚</span>暂停';
+          playBtn.setAttribute('aria-pressed', 'true');
+        } else {
+          anim.pause();
+          playBtn.innerHTML = '<span class="ico">▶</span>继续';
+          playBtn.setAttribute('aria-pressed', 'false');
+        }
+      });
+    }
+
+    function updateText() {
+      const A = +inputA.value, f = +inputF.value, ph = +inputP.value;
+      outA.textContent = A.toFixed(2);
+      outF.textContent = f.toFixed(2) + ' Hz';
+      outP.textContent = Math.round(ph / TAU * 360) + '°';
+      badge.textContent = `f = ${f.toFixed(2)} Hz · T = ${(1 / f).toFixed(2)} s`;
+      const fn = mode === 'sin' ? 'sin' : 'cos';
+      formula.innerHTML = `y(t) = ${A.toFixed(2)} · ${fn}(2π · ${f.toFixed(2)} · t${ph > 0.001 ? ` + ${Math.round(ph / TAU * 360)}°` : ''})`;
+      anim.redraw();
+    }
+
+    function draw() {
+      const { ctx, w, h } = cv;
+      if (!w || !h) return;
+      F.clear(ctx, w, h);
+      const A = +inputA.value, f = +inputF.value, ph = +inputP.value;
+
+      const baseR = Math.min(h * 0.295, w * 0.145, 118);
+      const compact = w < 560;
+      const R = baseR * (0.46 + 0.54 * A / 1.6);
+      const cx = Math.max(baseR + 26, w * 0.225);
+      const cy = h * 0.5;
+      const x0 = cx + baseR + (w < 520 ? 24 : 36);
+      const endX = w - 20;
+      const xPerSec = Math.max(40, (endX - x0) / 2.2);
+      const theta = t * TAU * f + ph;
+
+      // time axis
+      F.line(ctx, x0, h - 27, endX, h - 27, 'rgba(151,170,199,.13)', 1);
+      F.label(ctx, '← 时间', endX - 2, h - 12, 'rgba(151,170,199,.4)', 8.5, 'right');
+      F.label(ctx, '2.2 s', x0 + 4, h - 12, 'rgba(151,170,199,.3)', 8, 'left');
+      F.line(ctx, x0, 16, x0, h - 32, 'rgba(94,234,212,.1)', 1, [2, 5]);
+
+      // circle frame
+      F.ring(ctx, cx, cy, baseR, 'rgba(151,170,199,.1)', 1);
+      F.ring(ctx, cx, cy, R, 'rgba(94,234,212,.18)', 1);
+      F.line(ctx, cx - baseR - 14, cy, cx + baseR + 14, cy, 'rgba(151,170,199,.15)', 1);
+      F.line(ctx, cx, cy - baseR - 14, cx, cy + baseR + 14, 'rgba(151,170,199,.15)', 1);
+      F.line(ctx, cx - baseR, cy - R, cx + baseR, cy - R, 'rgba(151,170,199,.07)', 1, [3, 5]);
+      F.line(ctx, cx - baseR, cy + R, cx + baseR, cy + R, 'rgba(151,170,199,.07)', 1, [3, 5]);
+      if (!compact) F.label(ctx, 'Re', cx + baseR + 20, cy + 1, 'rgba(151,170,199,.45)', 8.5);
+      F.label(ctx, 'Im', cx - 2, cy - baseR - 21, 'rgba(151,170,199,.45)', 8.5, 'center');
+
+      // phase arc
+      if (ph > 0.02) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(251,191,36,.6)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 22, 0, -ph, true);
+        ctx.stroke();
+        const mid = -ph / 2;
+        F.label(ctx, 'φ', cx + Math.cos(mid) * 33, cy + Math.sin(mid) * 33, 'rgba(251,191,36,.8)', 9.5, 'center', 'italic 11px Georgia, serif');
+        ctx.restore();
+      }
+
+      const px = cx + Math.cos(theta) * R;
+      const py = cy - Math.sin(theta) * R;
+
+      // both shadows, selected one stronger
+      F.line(ctx, px, py, px, cy, mode === 'sin' ? 'rgba(94,234,212,.65)' : 'rgba(94,234,212,.16)', 1, mode === 'sin' ? [3, 4] : [2, 6]);
+      F.line(ctx, px, py, cx, py, mode === 'cos' ? 'rgba(251,191,36,.65)' : 'rgba(251,191,36,.16)', 1, mode === 'cos' ? [3, 4] : [2, 6]);
+      F.dot(ctx, px, cy, 2.2, mode === 'sin' ? colors.cyan : 'rgba(94,234,212,.28)');
+      F.dot(ctx, cx, py, 2.2, mode === 'cos' ? colors.gold : 'rgba(251,191,36,.28)');
+
+      // radius
+      F.withGlow(ctx, 'rgba(94,234,212,.4)', 10, () => {
+        ctx.beginPath();
+        ctx.strokeStyle = 'rgba(94,234,212,.9)';
+        ctx.lineWidth = 1.4;
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+      });
+      F.dot(ctx, px, py, 4, colors.cyan, 18);
+      F.dot(ctx, cx, cy, 1.7, 'rgba(238,243,251,.5)');
+
+      // waves: sin (vertical shadow) and cos (horizontal shadow)
+      const waves = [
+        { key: 'sin', color: colors.cyan, fn: a => Math.sin(a) },
+        { key: 'cos', color: colors.gold, fn: a => Math.cos(a) }
+      ];
+      for (const wave of waves) {
+        const selected = wave.key === mode;
+        const pts = [];
+        for (let x = x0; x <= endX; x += 1.7) {
+          const secondsBack = (x - x0) / xPerSec;
+          const val = wave.fn(theta - TAU * f * secondsBack);
+          pts.push([x, cy - R * val]);
+        }
+        if (selected) {
+          const fg = ctx.createLinearGradient(0, cy - R, 0, cy + R);
+          fg.addColorStop(0, F.rgba(wave.color, .1));
+          fg.addColorStop(.5, F.rgba(wave.color, .015));
+          fg.addColorStop(1, F.rgba(wave.color, .07));
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], cy);
+          for (const p of pts) ctx.lineTo(p[0], p[1]);
+          ctx.lineTo(pts[pts.length - 1][0], cy);
+          ctx.closePath();
+          ctx.fillStyle = fg;
+          ctx.fill();
+          ctx.restore();
+        }
+        F.polyline(ctx, pts, selected ? F.rgba(wave.color, .95) : F.rgba(wave.color, .16), selected ? 1.7 : 1, selected ? null : [3, 4]);
+        if (selected) {
+          F.withGlow(ctx, F.rgba(wave.color, .45), 8, () => F.dot(ctx, x0, cy - R * wave.fn(theta), 3, wave.color));
+        }
+      }
+
+      // legend: sin / cos with line swatches
+      const legY = 20;
+      const sinOn = mode === 'sin', cosOn = mode === 'cos';
+      F.line(ctx, endX - 104, legY, endX - 92, legY, sinOn ? 'rgba(94,234,212,.9)' : 'rgba(94,234,212,.25)', 1.4);
+      F.label(ctx, 'sin', endX - 88, legY, sinOn ? colors.cyan : 'rgba(94,234,212,.35)', 9, 'left');
+      F.line(ctx, endX - 50, legY, endX - 38, legY, cosOn ? 'rgba(251,191,36,.9)' : 'rgba(251,191,36,.25)', 1.4);
+      F.label(ctx, 'cos', endX - 34, legY, cosOn ? colors.gold : 'rgba(251,191,36,.35)', 9, 'left');
+      F.line(ctx, cx, cy + baseR + 26, cx + R, cy + baseR + 26, 'rgba(94,234,212,.55)', 1.2);
+      F.line(ctx, cx, cy + baseR + 26, cx, cy + baseR + 26 - R, 'rgba(94,234,212,.55)', 1.2);
+      F.label(ctx, 'A', cx + R / 2, cy + baseR + 36, 'rgba(94,234,212,.65)', 9, 'center', 'italic 11px Georgia, serif');
+    }
+
+    updateText();
+    anim.redraw();
+  })();
+})();
+
+</script>
+<script>
+/* 02: epicycle synthesis lab. */
+(() => {
+  'use strict';
+  const F = window.FX;
+  const { TAU, clamp, colors } = F;
+  const cv = F.fitCanvas('sumCanvas');
+  if (!cv) return;
+
+  const $ = id => document.getElementById(id);
+  const nInput = $('sumN');
+  const nOut = $('sumNOut');
+  const formulaEl = $('sumFormula');
+  const noteEl = $('sumNote');
+  const playBtn = $('sumPlay');
+  const spectrumEl = $('sumSpectrum');
+  const presetRoot = $('sumPresets');
+  if (!nInput || !nOut || !formulaEl || !noteEl) return;
+
+  const PRESETS = {
+    square: {
+      name: '方波',
+      make() {
+        const out = [];
+        for (let n = 1; n <= 31; n += 2) out.push({ n, amp: 4 / (Math.PI * n), phase: 0 });
+        return out;
+      },
+      formula: 'f(t) = 4/π · [ sin t + ⅓ sin 3t + ⅕ sin 5t + … ]',
+      target: th => Math.sign(Math.sin(th)) || 1,
+      defaultN: 5
+    },
+    saw: {
+      name: '锯齿波',
+      make() {
+        const out = [];
+        for (let n = 1; n <= 24; n++) out.push({ n, amp: 2 / Math.PI * (n % 2 ? 1 : -1) / n, phase: 0 });
+        return out;
+      },
+      formula: 'f(t) = 2/π · [ sin t − ½ sin 2t + ⅓ sin 3t − … ]',
+      target: th => 2 * (F.mod(th + Math.PI, TAU) / TAU) - 1,
+      defaultN: 6
+    },
+    triangle: {
+      name: '三角波',
+      make() {
+        const out = [];
+        for (let n = 1; n <= 31; n += 2) out.push({ n, amp: 8 / (Math.PI * Math.PI) * Math.pow(-1, (n - 1) / 2) / (n * n), phase: 0 });
+        return out;
+      },
+      formula: 'f(t) = 8/π² · [ sin t − 1/9 sin 3t + 1/25 sin 5t − … ]',
+      target: th => (2 / Math.PI) * Math.asin(Math.sin(th)),
+      defaultN: 5
+    },
+    random: {
+      name: '随机音色',
+      make() {
+        const amps = [1, .62, .78, .3, .52, .24, .38, .18, .3, .2, .23, .14, .18, .1, .13, .09, .1, .07, .08, .06, .055, .05, .04, .035];
+        const ph = [0, .9, -.6, 1.8, .4, -1.2, 2.4, -.3, 1.1, -2, .7, 2.8, -.8, 1.5, -2.4, .2, 2.1, -1.7, .55, -2.8, 1.3, -.4, 2.6, -1.1];
+        return amps.map((a, i) => ({ n: i + 1, amp: a * .38, phase: ph[i] }));
+      },
+      formula: 'f(t) = Σ Aₙ · sin(n t + φₙ)',
+      target: null,
+      defaultN: 10
+    }
+  };
+
+  const state = {
+    key: 'square',
+    terms: [],
+    N: 5,
+    theta: 0,
+    speed: 1,
+    playing: true
+  };
+
+  const nRange = F.bindRange('sumN', v => {
+    state.N = Math.round(v);
+    nOut.textContent = state.N;
+    updateBars();
+    updateNote();
+    anim.redraw();
+  });
+
+  const anim = F.animate(cv.canvas, dt => {
+    state.theta += dt * state.speed * 1.35;
+    draw();
+  }, { autoplay: true });
+  cv.onResize = () => anim.redraw();
+
+  if (presetRoot) {
+    presetRoot.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn || !btn.dataset.preset) return;
+      presetRoot.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      loadPreset(btn.dataset.preset);
+    });
+  }
+
+  const speedRoot = document.querySelector('#sum .seg[aria-label="选择动画速度"]');
+  if (speedRoot) {
+    speedRoot.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn || !btn.dataset.speed) return;
+      speedRoot.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      state.speed = parseFloat(btn.dataset.speed) || 1;
+    });
+  }
+
+  if (playBtn) {
+    playBtn.addEventListener('click', () => {
+      state.playing = !state.playing;
+      if (state.playing) {
+        anim.play();
+        playBtn.innerHTML = '<span class="ico">❚❚</span>暂停';
+        playBtn.setAttribute('aria-pressed', 'true');
+      } else {
+        anim.pause();
+        playBtn.innerHTML = '<span class="ico">▶</span>继续';
+        playBtn.setAttribute('aria-pressed', 'false');
+      }
+    });
+  }
+
+  function loadPreset(key) {
+    const preset = PRESETS[key] || PRESETS.square;
+    state.key = key;
+    state.terms = preset.make();
+    state.N = clamp(preset.defaultN, 1, state.terms.length);
+    nInput.max = state.terms.length;
+    nRange.set(state.N);
+    nOut.textContent = state.N;
+    formulaEl.innerHTML = preset.formula;
+    buildBars();
+    updateNote();
+    anim.redraw();
+  }
+
+  function buildBars() {
+    if (!spectrumEl) return;
+    const all = state.terms;
+    const maxN = all.reduce((m, t) => Math.max(m, t.n), 1);
+    const byN = new Map(all.map(t => [t.n, t]));
+    const maxAmp = all.reduce((m, t) => Math.max(m, Math.abs(t.amp)), 1e-9);
+    spectrumEl.innerHTML = '';
+    for (let n = 1; n <= maxN; n++) {
+      const term = byN.get(n);
+      const bar = document.createElement('div');
+      bar.className = 'bar';
+      bar.dataset.harmonic = n;
+      const h = term ? 4 + 54 * Math.abs(term.amp) / maxAmp : 2;
+      bar.style.height = h.toFixed(1) + 'px';
+      bar.title = term ? `第 ${n} 次谐波 · 幅度 ${Math.abs(term.amp).toFixed(3)}` : `第 ${n} 次谐波 · 无`;
+      if (n === 1 || n % 4 === 0) bar.dataset.label = n;
+      spectrumEl.appendChild(bar);
+    }
+    updateBars();
+  }
+
+  function updateBars() {
+    if (!spectrumEl) return;
+    const used = new Set(state.terms.slice(0, state.N).map(t => t.n));
+    spectrumEl.querySelectorAll('.bar').forEach(bar => {
+      const n = parseInt(bar.dataset.harmonic, 10);
+      bar.classList.toggle('on', used.has(n));
+    });
+  }
+
+  function updateNote() {
+    const preset = PRESETS[state.key];
+    const used = state.terms.slice(0, state.N);
+    const maxH = used.reduce((m, t) => Math.max(m, t.n), 0);
+    if (preset.target) {
+      const target = preset.target;
+      const sumAt = th => used.reduce((s, t) => s + t.amp * Math.sin(t.n * th + t.phase), 0);
+      let err = 0, denom = 0, M = 500;
+      for (let i = 0; i < M; i++) {
+        const th = i / M * TAU;
+        const y = sumAt(th), g = target(th);
+        err += (y - g) * (y - g);
+        denom += g * g;
+      }
+      const rms = Math.sqrt(err / Math.max(denom, 1e-9)) * 100;
+      let text = `${state.N} 个圆 · 最高到第 ${maxH} 次谐波 · 相对均方误差 ${rms.toFixed(1)}%`;
+      if (state.key === 'square' && state.N >= 7) text += ' · 边缘过冲 ≈ 9%（吉布斯现象）';
+      noteEl.textContent = text;
+    } else {
+      noteEl.textContent = `${state.N} 个圆 · 幅度与相位都无规律 · 没有对称性的「私人音色」`;
+    }
+  }
+
+  function evalSum(theta, terms) {
+    let y = 0;
+    for (const t of terms) y += t.amp * Math.sin(t.n * theta + t.phase);
+    return y;
+  }
+
+  function draw() {
+    const { ctx, w, h } = cv;
+    if (!w || !h) return;
+    F.clear(ctx, w, h);
+    const terms = state.terms.slice(0, state.N);
+    if (!terms.length) return;
+
+    const stacked = w < 560;
+    const currentAbs = terms.reduce((s, t) => s + Math.abs(t.amp), 0) || 1;
+    const fullAbs = state.terms.reduce((s, t) => s + Math.abs(t.amp), 0) || 1;
+    const refAbs = Math.max(currentAbs, fullAbs * 0.8);
+    let cx, cy, chainScale, waveScale, x0, endX, waveCy, chainTop, chainBottom, waveTop, waveBottom;
+    const chainW = stacked ? w : Math.min(w * 0.43, 430);
+
+    if (stacked) {
+      chainTop = 34; chainBottom = h * 0.52;
+      cx = w * 0.5; cy = (chainTop + chainBottom) / 2;
+      chainScale = Math.min((chainBottom - chainTop) * 0.44 / currentAbs, (w * 0.38) / currentAbs);
+      waveTop = h * 0.60; waveBottom = h - 34;
+      waveCy = (waveTop + waveBottom) / 2;
+      waveScale = Math.min((waveBottom - waveTop) * 0.38, w * 0.15);
+      x0 = 28; endX = w - 22;
+    } else {
+      cx = chainW * 0.51; cy = h * 0.5;
+      chainScale = Math.min(h * 0.42 / refAbs, chainW * 0.46 / refAbs);
+      waveScale = chainScale;
+      x0 = chainW + 30; endX = w - 22; waveCy = cy;
+      chainTop = 28; chainBottom = h - 24;
+      waveTop = 28; waveBottom = h - 24;
+    }
+
+    // chain area guide
+    if (stacked) {
+      F.line(ctx, 16, chainBottom + 4, w - 16, chainBottom + 4, 'rgba(151,170,199,.09)', 1);
+    }
+    F.line(ctx, x0 - 8, waveTop, x0 - 8, waveBottom, 'rgba(151,170,199,.1)', 1);
+    F.label(ctx, '旋转的圆 · 竖直分量相加', 18, stacked ? 20 : 20, 'rgba(151,170,199,.48)', 8.5);
+    F.label(ctx, '合成波形 f(t)', x0 + 2, stacked ? h * 0.55 : 20, 'rgba(151,170,199,.48)', 8.5);
+
+    // ── epicycles ──
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(8, chainTop, chainW - 16, chainBottom - chainTop);
+    ctx.clip();
+
+    let bx = cx, by = cy;
+    const nTerms = terms.length;
+    for (let i = 0; i < nTerms; i++) {
+      const term = terms[i];
+      const ang = term.n * state.theta + term.phase;
+      const rad = Math.abs(term.amp) * chainScale;
+      if (rad > 1.5) {
+        F.ring(ctx, bx, by, rad,
+          i === 0 ? 'rgba(94,234,212,.22)' : `rgba(125,211,252,${clamp(.13 - i * .003, .035, .13)})`,
+          1);
+      }
+      const nx = bx + Math.cos(ang) * rad;
+      const ny = by - Math.sin(ang) * rad;
+      const mix = nTerms > 1 ? i / (nTerms - 1) : 0;
+      const col = mix < .5
+        ? `rgba(94,234,212,${.68 - i * .018})`
+        : `rgba(167,139,250,${.62 - i * .018})`;
+      F.line(ctx, bx, by, nx, ny, i === nTerms - 1 ? colors.cyan : col, i === 0 ? 1.5 : 1.1);
+      if (i < nTerms - 1 && rad > 3) F.dot(ctx, nx, ny, 1.4, 'rgba(238,243,251,.4)');
+      bx = nx; by = ny;
+    }
+    F.dot(ctx, bx, by, 3.2, colors.cyan, 15);
+    F.dot(ctx, cx, cy, 1.8, 'rgba(238,243,251,.55)');
+    ctx.restore();
+
+    F.label(ctx, `N = ${state.N} 个圆`, cx, chainBottom - 6, 'rgba(94,234,212,.45)', 9, 'center');
+
+    // ── waveform ──
+    const periodPx = stacked
+      ? Math.min((endX - x0) / 1.7, 330)
+      : Math.min((endX - x0) / 1.45, 300);
+    const pixPerRad = periodPx / TAU;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0 - 4, waveTop, endX - x0 + 8, waveBottom - waveTop);
+    ctx.clip();
+
+    F.line(ctx, x0, waveCy, endX, waveCy, 'rgba(151,170,199,.16)', 1);
+    for (let gx = x0; gx < endX; gx += periodPx) {
+      F.line(ctx, gx, waveTop + 6, gx, waveBottom - 6, 'rgba(151,170,199,.075)', 1, [2, 6]);
+    }
+
+    const preset = PRESETS[state.key];
+    const targetPts = [];
+    const sumPts = [];
+    for (let x = x0; x <= endX; x += 1.6) {
+      const back = (x - x0) / pixPerRad;
+      const th = state.theta - back;
+      sumPts.push([x, waveCy - waveScale * evalSum(th, terms)]);
+      if (preset.target) targetPts.push([x, waveCy - waveScale * clamp(preset.target(th), -1.4, 1.4)]);
+    }
+
+    if (preset.target) F.polyline(ctx, targetPts, 'rgba(251,191,36,.34)', 1.1, [4, 5]);
+
+    const area = ctx.createLinearGradient(0, waveCy - waveScale, 0, waveCy + waveScale);
+    area.addColorStop(0, 'rgba(94,234,212,.1)');
+    area.addColorStop(.5, 'rgba(94,234,212,.012)');
+    area.addColorStop(1, 'rgba(94,234,212,.07)');
+    F.fillArea(ctx, sumPts, waveCy, area);
+
+    F.withGlow(ctx, 'rgba(94,234,212,.3)', 7, () => {
+      F.polyline(ctx, sumPts, colors.cyan, 1.65);
+    });
+    F.dot(ctx, x0, waveCy - waveScale * evalSum(state.theta, terms), 3, colors.cyan, 10);
+    if (!stacked) F.label(ctx, '现在', x0 + 5, waveBottom - 12, 'rgba(94,234,212,.35)', 8);
+    const legendY = stacked ? h * 0.55 : waveTop + 12;
+    if (preset.target) F.label(ctx, '目标', endX - 32, legendY, 'rgba(251,191,36,.45)', 8.5, 'right');
+    F.label(ctx, '合成', endX - 4, legendY, 'rgba(94,234,212,.6)', 8.5, 'right');
+    ctx.restore();
+
+    if (!stacked) {
+      // connector from pen to wave start (same vertical scale)
+      const tipY = waveCy - waveScale * evalSum(state.theta, terms);
+      F.line(ctx, bx + 4, by, x0, tipY, 'rgba(94,234,212,.18)', 1, [2, 5]);
+    }
+  }
+
+  loadPreset('square');
+  anim.redraw();
+})();
+
+</script>
+<script>
+/* 03: the winding machine — Fourier transform as a centroid. */
+(() => {
+  'use strict';
+  const F = window.FX;
+  const { TAU, clamp, colors } = F;
+
+  const waveCv = F.fitCanvas('windingWave');
+  const windCv = F.fitCanvas('windingCanvas');
+  const specCv = F.fitCanvas('windingSpectrum');
+  if (!waveCv || !windCv || !specCv) return;
+
+  const $ = id => document.getElementById(id);
+  const kInput = $('windingK');
+  const kOut = $('windingKOut');
+  const magOut = $('windingMagOut');
+  const sweepBtn = $('windingSweep');
+  const signalName = $('windingSignalName');
+  const hintEl = $('windingHint');
+  if (!kInput) return;
+
+  const M = 720;
+  const K_MAX = 16;
+  const SIGNALS = {
+    chord: {
+      name: '三音和弦',
+      fn: t => 0.62 * Math.sin(TAU * 3 * t) + 0.46 * Math.sin(TAU * 7 * t + 1.1) + 0.32 * Math.sin(TAU * 12 * t + 2.2)
+    },
+    square: {
+      name: '方波',
+      fn: t => Math.sign(Math.sin(TAU * 3 * t)) || 1
+    },
+    pulse: {
+      name: '窄脉冲',
+      fn: t => Math.exp(-Math.pow((t - 0.5) / 0.038, 2)) - 0.12
+    },
+    chirp: {
+      name: '扫频',
+      fn: t => 0.85 * Math.sin(TAU * (2.5 * t + 7.5 * t * t))
+    }
+  };
+
+  const state = {
+    key: 'chord',
+    samples: [],
+    maxAbs: 1,
+    spectra: {},
+    k: 0,
+    sweep: true,
+    sweepDir: 1,
+    u: 0,
+    mag: 0
+  };
+
+  const kRange = F.bindRange('windingK', v => {
+    state.k = v;
+    state.sweep = false;
+    setSweepUI();
+    render();
+  });
+
+  const anim = F.animate(waveCv.canvas, dt => {
+    if (state.sweep) {
+      state.k += dt * 1.55 * state.sweepDir;
+      if (state.k >= K_MAX) { state.k = K_MAX; state.sweepDir = -1; }
+      if (state.k <= 0) { state.k = 0; state.sweepDir = 1; }
+      syncKInput();
+    }
+    state.u = (state.u + dt * 0.085) % 1;
+    render();
+  }, { autoplay: true });
+
+  [waveCv, windCv, specCv].forEach(cv => { cv.onResize = () => render(); });
+
+  const signalRoot = $('windingSignals');
+  if (signalRoot) {
+    signalRoot.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn || !btn.dataset.signal) return;
+      signalRoot.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      loadSignal(btn.dataset.signal);
+    });
+  }
+
+  if (sweepBtn) {
+    sweepBtn.addEventListener('click', () => {
+      state.sweep = !state.sweep;
+      setSweepUI();
+    });
+  }
+
+  function setSweepUI() {
+    if (!sweepBtn) return;
+    sweepBtn.classList.toggle('active', state.sweep);
+    sweepBtn.setAttribute('aria-pressed', String(state.sweep));
+    sweepBtn.innerHTML = state.sweep
+      ? '<span class="ico">◉</span>扫描中'
+      : '<span class="ico">◉</span>自动扫描';
+  }
+
+  function syncKInput() {
+    kInput.value = state.k.toFixed(2);
+    kInput.style.setProperty('--pct', (state.k / K_MAX * 100).toFixed(2) + '%');
+  }
+
+  function loadSignal(key) {
+    const sig = SIGNALS[key] || SIGNALS.chord;
+    state.key = key;
+    const arr = new Float64Array(M);
+    let maxAbs = 1e-9;
+    for (let i = 0; i < M; i++) {
+      const v = sig.fn((i + 0.5) / M);
+      arr[i] = v;
+      maxAbs = Math.max(maxAbs, Math.abs(v));
+    }
+    state.samples = arr;
+    state.maxAbs = maxAbs;
+    if (signalName) signalName.textContent = sig.name;
+    if (!state.spectra[key]) state.spectra[key] = computeSpectrum(arr);
+    render();
+  }
+
+  function computeSpectrum(samples) {
+    const out = [];
+    let max = 1e-12;
+    const steps = Math.round(K_MAX / 0.02);
+    for (let si = 0; si <= steps; si++) {
+      const k = si * 0.02;
+      const ang = -TAU * k / M;
+      const wr = Math.cos(ang), wi = Math.sin(ang);
+      let cr = 1, ci = 0, sumR = 0, sumI = 0;
+      for (let n = 0; n < M; n++) {
+        const v = samples[n];
+        sumR += v * cr;
+        sumI += v * ci;
+        const nr = cr * wr - ci * wi;
+        ci = cr * wi + ci * wr;
+        cr = nr;
+      }
+      const mag = Math.hypot(sumR, sumI) / M;
+      max = Math.max(max, mag);
+      out.push({ k, mag });
+    }
+    for (const p of out) p.norm = p.mag / max;
+    return { points: out, max };
+  }
+
+  function currentPath() {
+    const { samples, k, maxAbs } = state;
+    const pts = [];
+    const ang = -TAU * k / M;
+    const wr = Math.cos(ang), wi = Math.sin(ang);
+    let cr = 1, ci = 0;
+    let sumX = 0, sumY = 0;
+    for (let n = 0; n < M; n++) {
+      const v = samples[n];
+      const x = v * cr;
+      const y = -v * ci;
+      pts.push([x, y]);
+      sumX += x; sumY += y;
+      const nr = cr * wr - ci * wi;
+      ci = cr * wi + ci * wr;
+      cr = nr;
+    }
+    return { pts, cx: sumX / M, cy: sumY / M, maxAbs };
+  }
+
+  function render() {
+    if (!state.samples.length) return;
+    const path = currentPath();
+    state.mag = Math.hypot(path.cx, path.cy);
+    const spec = state.spectra[state.key];
+    const normMag = spec ? clamp(state.mag / spec.max, 0, 1) : 0;
+
+    if (kOut) kOut.textContent = `${state.k.toFixed(2)} 圈 / 窗口`;
+    if (magOut) magOut.textContent = normMag.toFixed(2);
+    if (hintEl) {
+      hintEl.textContent = normMag > 0.62
+        ? '共振：探针转速与信号里的某个成分一致，质心被甩到一边。'
+        : '大部分成分转满整数圈后互相抵消，质心靠近原点。';
+    }
+    syncKInput();
+    drawWave();
+    drawWinding(path);
+    drawSpectrum(spec);
+  }
+
+  function drawWave() {
+    const { ctx, w, h } = waveCv;
+    if (!w || !h) return;
+    F.clear(ctx, w, h);
+    const left = 34, right = w - 18;
+    const top = 22, bottom = h - 28;
+    const mid = (top + bottom) / 2;
+    const amp = (bottom - top) * 0.42;
+    const xOf = t => left + t * (right - left);
+    const yOf = v => mid - v / state.maxAbs * amp;
+
+    F.grid(ctx, left, top, right - left, bottom - top, (right - left) / 4, (bottom - top) / 4);
+    F.line(ctx, left, mid, right, mid, 'rgba(151,170,199,.2)', 1);
+    F.line(ctx, left, top, left, bottom, 'rgba(151,170,199,.18)', 1);
+
+    const pts = [];
+    for (let i = 0; i <= 600; i++) {
+      const t = i / 600;
+      pts.push([xOf(t), yOf(state.samples[Math.min(M - 1, Math.floor(t * M))])]);
+    }
+    const area = ctx.createLinearGradient(0, top, 0, bottom);
+    area.addColorStop(0, 'rgba(94,234,212,.12)');
+    area.addColorStop(.5, 'rgba(94,234,212,.015)');
+    area.addColorStop(1, 'rgba(94,234,212,.1)');
+    F.fillArea(ctx, pts, mid, area);
+    F.polyline(ctx, pts, 'rgba(94,234,212,.9)', 1.5);
+
+    const ux = xOf(state.u);
+    const uy = yOf(state.samples[Math.min(M - 1, Math.floor(state.u * M))]);
+    F.line(ctx, ux, top, ux, bottom, 'rgba(251,191,36,.28)', 1, [3, 5]);
+    F.withGlow(ctx, 'rgba(251,191,36,.5)', 10, () => F.dot(ctx, ux, uy, 3, colors.gold));
+    F.label(ctx, 'f(t)', left - 8, top + 4, 'rgba(94,234,212,.55)', 9, 'right', 'italic 11px Georgia, serif');
+    F.label(ctx, 't = 0', left, bottom + 13, 'rgba(151,170,199,.35)', 8);
+    F.label(ctx, 't = 1', right, bottom + 13, 'rgba(151,170,199,.35)', 8, 'right');
+    F.label(ctx, '一个观察窗口', (left + right) / 2, bottom + 13, 'rgba(151,170,199,.3)', 8, 'center');
+  }
+
+  function mixColor(t) {
+    const a = [94, 234, 212], b = [125, 211, 252], c = [167, 139, 250];
+    let r, g, bl;
+    if (t < .5) {
+      const u = t / .5;
+      r = a[0] + (b[0] - a[0]) * u; g = a[1] + (b[1] - a[1]) * u; bl = a[2] + (b[2] - a[2]) * u;
+    } else {
+      const u = (t - .5) / .5;
+      r = b[0] + (c[0] - b[0]) * u; g = b[1] + (c[1] - b[1]) * u; bl = b[2] + (c[2] - b[2]) * u;
+    }
+    return `rgba(${r | 0},${g | 0},${bl | 0},.72)`;
+  }
+
+  function drawWinding(path) {
+    const { ctx, w, h } = windCv;
+    if (!w || !h) return;
+    F.clear(ctx, w, h);
+    const cx = w * 0.5, cy = h * 0.5;
+    const R = Math.min(w, h) * 0.36;
+    const scale = R / Math.max(state.maxAbs, 1e-9);
+
+    F.ring(ctx, cx, cy, R, 'rgba(151,170,199,.09)', 1);
+    F.ring(ctx, cx, cy, R * 0.5, 'rgba(151,170,199,.055)', 1);
+    F.line(ctx, cx - R - 8, cy, cx + R + 8, cy, 'rgba(151,170,199,.16)', 1);
+    F.line(ctx, cx, cy - R - 8, cx, cy + R + 8, 'rgba(151,170,199,.16)', 1);
+    F.label(ctx, 'Re', cx + R + 14, cy + 1, 'rgba(151,170,199,.4)', 8);
+    F.label(ctx, 'Im', cx - 2, cy - R - 16, 'rgba(151,170,199,.4)', 8, 'center');
+
+    // trajectory, colored by time
+    const n = path.pts.length;
+    for (let i = 0; i < n - 1; i++) {
+      const p = path.pts[i], q = path.pts[i + 1];
+      const x1 = cx + p[0] * scale, y1 = cy + p[1] * scale;
+      const x2 = cx + q[0] * scale, y2 = cy + q[1] * scale;
+      F.line(ctx, x1, y1, x2, y2, mixColor(i / n), 1.35);
+    }
+
+    // moving tracer
+    const idx = Math.min(n - 1, Math.floor(state.u * n));
+    const tp = path.pts[idx];
+    const tx = cx + tp[0] * scale, ty = cy + tp[1] * scale;
+    F.withGlow(ctx, 'rgba(238,243,251,.55)', 9, () => F.dot(ctx, tx, ty, 2.4, '#eef3fb'));
+
+    // centroid
+    const mx = cx + path.cx * scale, my = cy + path.cy * scale;
+    F.line(ctx, cx, cy, mx, my, 'rgba(251,191,36,.65)', 1.4, [4, 4]);
+    F.withGlow(ctx, 'rgba(251,191,36,.7)', 16, () => F.dot(ctx, mx, my, 4.6, colors.gold));
+    F.ring(ctx, mx, my, 9, 'rgba(251,191,36,.28)', 1);
+    const rightSide = mx > cx;
+    F.label(ctx, '质心', mx + (rightSide ? -12 : 12), my - 12, 'rgba(251,191,36,.8)', 9, rightSide ? 'right' : 'left');
+    F.dot(ctx, cx, cy, 1.6, 'rgba(238,243,251,.5)');
+    F.label(ctx, `k = ${state.k.toFixed(2)}`, 14, 16, 'rgba(151,170,199,.5)', 9);
+    F.label(ctx, 'e^(−i2πkt) 视角', w - 14, 16, 'rgba(151,170,199,.35)', 8, 'right');
+  }
+
+  function drawSpectrum(spec) {
+    const { ctx, w, h } = specCv;
+    if (!w || !h || !spec) return;
+    F.clear(ctx, w, h);
+    const left = 40, right = w - 18, top = 14, bottom = h - 24;
+    const yOf = v => bottom - clamp(v, 0, 1) * (bottom - top) * 0.9;
+    const xOf = k => left + (k + K_MAX) / (2 * K_MAX) * (right - left);
+
+    F.line(ctx, left, bottom, right, bottom, 'rgba(151,170,199,.18)', 1);
+    for (let k = -16; k <= 16; k += 4) {
+      F.line(ctx, xOf(k), top, xOf(k), bottom, 'rgba(151,170,199,.06)', 1);
+      F.label(ctx, String(k), xOf(k), bottom + 11, 'rgba(151,170,199,.35)', 8, 'center');
+    }
+    F.line(ctx, xOf(0), top, xOf(0), bottom, 'rgba(151,170,199,.18)', 1);
+
+    // negative mirror
+    const neg = [];
+    for (let i = spec.points.length - 1; i >= 0; i--) {
+      const p = spec.points[i];
+      neg.push([xOf(-p.k), yOf(p.norm)]);
+    }
+    F.polyline(ctx, neg, 'rgba(167,139,250,.25)', 1, [3, 4]);
+
+    const pos = spec.points.map(p => [xOf(p.k), yOf(p.norm)]);
+    const fill = ctx.createLinearGradient(0, top, 0, bottom);
+    fill.addColorStop(0, 'rgba(94,234,212,.2)');
+    fill.addColorStop(1, 'rgba(94,234,212,.01)');
+    F.fillArea(ctx, pos, bottom, fill);
+    F.polyline(ctx, pos, 'rgba(94,234,212,.9)', 1.6);
+
+    // peaks
+    const peaks = [];
+    for (let i = 1; i < spec.points.length - 1; i++) {
+      const p = spec.points[i];
+      if (p.norm > 0.16 && p.norm > spec.points[i - 1].norm && p.norm >= spec.points[i + 1].norm && p.k > 0.6) {
+        peaks.push(p);
+      }
+    }
+    peaks.sort((a, b) => b.norm - a.norm);
+    for (const p of peaks.slice(0, 3)) {
+      const x = xOf(p.k), y = yOf(p.norm);
+      F.dot(ctx, x, y, 2.2, 'rgba(94,234,212,.8)');
+      const kLabel = Math.abs(p.k - Math.round(p.k)) < .15 ? Math.round(p.k) : p.k.toFixed(1);
+      F.label(ctx, String(kLabel), x, y - 10, 'rgba(94,234,212,.55)', 8, 'center');
+    }
+
+    // current probe
+    const kk = state.k;
+    const xNow = xOf(kk);
+    F.line(ctx, xNow, top, xNow, bottom, 'rgba(251,191,36,.5)', 1, [3, 4]);
+    const yNow = yOf(interpSpec(spec.points, kk));
+    F.withGlow(ctx, 'rgba(251,191,36,.6)', 10, () => F.dot(ctx, xNow, yNow, 3.2, colors.gold));
+    F.line(ctx, xOf(-kk), top, xOf(-kk), bottom, 'rgba(251,191,36,.16)', 1, [2, 5]);
+
+    F.label(ctx, '负频率（镜像）', left + 4, top + 8, 'rgba(167,139,250,.38)', 8);
+    F.label(ctx, '正频率', right - 4, top + 8, 'rgba(94,234,212,.5)', 8, 'right');
+    F.label(ctx, '强度', left - 12, top + 8, 'rgba(151,170,199,.32)', 8, 'right');
+  }
+
+  function interpSpec(points, k) {
+    const f = k / 0.02;
+    const i = Math.floor(f);
+    const a = points[Math.min(i, points.length - 1)];
+    const b = points[Math.min(i + 1, points.length - 1)];
+    return a.norm + (b.norm - a.norm) * (f - i);
+  }
+
+  loadSignal('chord');
+  setSweepUI();
+  anim.redraw();
+})();
+
+</script>
+<script>
+/* 04: time domain and frequency domain side by side. */
+(() => {
+  'use strict';
+  const F = window.FX;
+  const { TAU, clamp, colors } = F;
+  const tCv = F.fitCanvas('transformTime');
+  const fCv = F.fitCanvas('transformFreq');
+  if (!tCv || !fCv) return;
+
+  const $ = id => document.getElementById(id);
+  const presetRoot = $('transformPresets');
+  const slider = $('transformParam');
+  const paramName = $('transformParamName');
+  const paramOut = $('transformParamOut');
+  const productEl = $('transformProduct');
+  const formulaEl = $('transformFormula');
+  const hintEl = $('transformHint');
+  if (!slider) return;
+
+  const T_MIN = -3, T_MAX = 3, F_MIN = -4, F_MAX = 4;
+  const SINC = x => Math.abs(x) < 1e-9 ? 1 : Math.sin(x) / x;
+
+  const CONFIG = {
+    rect: {
+      name: '脉冲宽度 τ', unit: 's', min: .4, max: 2.4, step: .02, value: 1.2,
+      x: t => Math.abs(t) <= .5 ? 1 : 0, // replaced below
+      mag: (f, p) => Math.abs(p * SINC(Math.PI * f * p)),
+      formula: 'rect(t / τ) &nbsp;⟷&nbsp; τ · sinc(π f τ)',
+      product: '时宽 × 主瓣 ≈ 2',
+      hint: '矩形越窄，sinc 的主瓣越宽、旁瓣衰减越慢。'
+    },
+    gauss: {
+      name: '标准差 σ', unit: 's', min: .15, max: 1.1, step: .01, value: .4,
+      x: (t, p) => Math.exp(-t * t / (2 * p * p)),
+      mag: (f, p) => Math.exp(-2 * Math.PI * Math.PI * p * p * f * f),
+      formula: 'e<sup>−t²/2σ²</sup> &nbsp;⟷&nbsp; σ√(2π) · e<sup>−2π²σ²f²</sup>',
+      product: 'Δt · Δf = 1 / 4π',
+      hint: '高斯是唯一达到不确定性下界的形状；变窄时，频谱同步变宽。'
+    },
+    triangle: {
+      name: '底边宽度 w', unit: 's', min: .5, max: 2.8, step: .02, value: 1.5,
+      x: (t, p) => Math.max(0, 1 - Math.abs(t) / (p / 2)),
+      mag: (f, p) => Math.abs((p / 2) * Math.pow(SINC(Math.PI * f * p / 2), 2)),
+      formula: 'tri(t / w) &nbsp;⟷&nbsp; (w/2) · sinc²(π f w/2)',
+      product: '底边 × 主瓣 ≈ 常数',
+      hint: '三角形比矩形平滑，频谱按 1/f² 衰减，旁瓣掉得更快。'
+    },
+    exp: {
+      name: '衰减时间 τ', unit: 's', min: .2, max: 1.5, step: .01, value: .7,
+      x: (t, p) => t >= 0 ? Math.exp(-t / p) : 0,
+      mag: (f, p) => Math.abs(p / Math.sqrt(1 + Math.pow(TAU * f * p, 2))),
+      formula: 'e<sup>−t/τ</sup> u(t) &nbsp;⟷&nbsp; τ / (1 + i2πfτ)',
+      product: 'Δt ~ τ &nbsp;·&nbsp; Δf ~ 1/τ',
+      hint: '单边指数在 t=0 处突然起跳，所以频谱拖着长长的尾巴。'
+    },
+    mod: {
+      name: '包络宽度 σ', unit: 's', min: .2, max: 1.0, step: .01, value: .45,
+      x: (t, p) => Math.exp(-t * t / (2 * p * p)) * Math.cos(TAU * 2.5 * t),
+      mag: (f, p) => {
+        const a = Math.exp(-2 * Math.PI * Math.PI * p * p * Math.pow(f - 2.5, 2));
+        const b = Math.exp(-2 * Math.PI * Math.PI * p * p * Math.pow(f + 2.5, 2));
+        return a + b;
+      },
+      formula: 'cos(2πf₀t) · e<sup>−t²/2σ²</sup> &nbsp;⟷&nbsp; 两个高斯峰',
+      product: '频谱被搬到 ±f₀',
+      hint: '乘上一个余弦，就是把整个频谱向左、向右各复制一份。'
+    },
+    double: {
+      name: '脉冲间距 T', unit: 's', min: .15, max: 1.4, step: .01, value: .5,
+      x: (t, p) => 0,
+      mag: (f, p) => Math.abs(2 * Math.cos(TAU * f * p)),
+      formula: 'δ(t−T) + δ(t+T) &nbsp;⟷&nbsp; 2 cos(2πfT)',
+      product: '条纹间隔 = 1 / 2T',
+      hint: '两个脉冲的干涉：间距越大，频域条纹越密。'
+    }
+  };
+
+  let key = 'rect';
+  let param = CONFIG.rect.value;
+
+  const range = F.bindRange('transformParam', v => {
+    param = v;
+    updateReadout();
+    draw();
+  });
+
+  if (presetRoot) {
+    presetRoot.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn || !btn.dataset.tf) return;
+      presetRoot.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      setPreset(btn.dataset.tf);
+    });
+  }
+
+  function setPreset(next) {
+    key = next;
+    const cfg = CONFIG[key];
+    param = cfg.value;
+    slider.min = cfg.min;
+    slider.max = cfg.max;
+    slider.step = cfg.step;
+    range.set(param);
+    if (paramName) paramName.textContent = cfg.name;
+    if (formulaEl) formulaEl.innerHTML = cfg.formula;
+    if (productEl) productEl.textContent = cfg.product;
+    updateReadout();
+    draw();
+  }
+
+  function updateReadout() {
+    const cfg = CONFIG[key];
+    if (paramOut) paramOut.textContent = `${param.toFixed(2)} ${cfg.unit}`;
+    if (productEl) {
+      if (key === 'gauss') productEl.textContent = 'Δt · Δf = 0.0796';
+      else productEl.textContent = cfg.product;
+    }
+    if (hintEl) {
+      if (key === 'gauss') {
+        const dt = param / Math.SQRT2;
+        const df = 1 / (2 * Math.SQRT2 * Math.PI * param);
+        hintEl.textContent = `Δt = ${dt.toFixed(2)} s · Δf = ${df.toFixed(2)} Hz · 两者乘积恒为 1/4π`;
+      } else {
+        hintEl.textContent = cfg.hint;
+      }
+    }
+  }
+
+  function draw() {
+    drawTime();
+    drawFreq();
+  }
+
+  function timeSample(t) {
+    const cfg = CONFIG[key];
+    if (key === 'rect') {
+      const w = param;
+      return Math.abs(t) <= w / 2 ? 1 : 0;
+    }
+    if (key === 'double') {
+      const d = 0.012;
+      if (Math.abs(t - param) < d || Math.abs(t + param) < d) return 1;
+      return 0;
+    }
+    return cfg.x(t, param);
+  }
+
+  function drawTime() {
+    const { ctx, w, h } = tCv;
+    if (!w || !h) return;
+    F.clear(ctx, w, h);
+    const left = 38, right = w - 18, top = 22, bottom = h - 30;
+    const mid = (top + bottom) * 0.5;
+    const amp = (bottom - top) * 0.36;
+    const xOf = t => left + (t - T_MIN) / (T_MAX - T_MIN) * (right - left);
+    const yOf = v => mid - v * amp;
+
+    F.grid(ctx, left, top, right - left, bottom - top, (right - left) / 6, (bottom - top) / 4);
+    F.line(ctx, left, mid, right, mid, 'rgba(151,170,199,.2)', 1);
+    for (const t of [-2, 0, 2]) {
+      F.line(ctx, xOf(t), top, xOf(t), bottom, 'rgba(151,170,199,.08)', 1);
+      F.label(ctx, t === 0 ? '0' : `${t} s`, xOf(t), bottom + 13, 'rgba(151,170,199,.38)', 8, 'center');
+    }
+    F.label(ctx, 'x(t)', left - 10, top + 3, 'rgba(94,234,212,.55)', 9, 'right', 'italic 11px Georgia, serif');
+
+    if (key === 'double') {
+      const base = mid + amp * .55;
+      const topY = base - amp * 1.5;
+      for (const tt of [-param, param]) {
+        const x = xOf(tt);
+        F.line(ctx, x, base, x, topY, 'rgba(94,234,212,.9)', 1.7);
+        F.arrow(ctx, x, topY + 12, x, topY, colors.cyan, 1.5, 6);
+        F.dot(ctx, x, base, 2.5, colors.cyan);
+        F.label(ctx, `${tt < 0 ? '−' : '+'}T`, x, base + 14, 'rgba(94,234,212,.65)', 8.5, 'center');
+      }
+      F.line(ctx, left, base, right, base, 'rgba(151,170,199,.16)', 1);
+      F.label(ctx, '两个冲激', (left + right) / 2, top + 10, 'rgba(151,170,199,.35)', 8, 'center');
+      return;
+    }
+
+    const pts = [];
+    const N = 700;
+    for (let i = 0; i <= N; i++) {
+      const t = T_MIN + (T_MAX - T_MIN) * i / N;
+      pts.push([xOf(t), yOf(timeSample(t))]);
+    }
+    const fill = ctx.createLinearGradient(0, top, 0, bottom);
+    fill.addColorStop(0, 'rgba(94,234,212,.14)');
+    fill.addColorStop(.5, 'rgba(94,234,212,.02)');
+    fill.addColorStop(1, 'rgba(94,234,212,.09)');
+    F.fillArea(ctx, pts, mid, fill);
+    F.polyline(ctx, pts, 'rgba(94,234,212,.92)', 1.7);
+
+    if (key === 'gauss') {
+      const dt = param / Math.SQRT2;
+      const x1 = xOf(-dt), x2 = xOf(dt);
+      const yy = bottom - 12;
+      F.line(ctx, x1, yy, x2, yy, 'rgba(251,191,36,.55)', 1);
+      F.line(ctx, x1, yy - 4, x1, yy + 4, 'rgba(251,191,36,.55)', 1);
+      F.line(ctx, x2, yy - 4, x2, yy + 4, 'rgba(251,191,36,.55)', 1);
+      F.label(ctx, 'Δt', (x1 + x2) / 2, yy - 9, 'rgba(251,191,36,.7)', 8, 'center');
+    }
+
+    let area = 0;
+    const A_STEPS = 1200;
+    for (let i = 0; i < A_STEPS; i++) {
+      const t = T_MIN + (T_MAX - T_MIN) * (i + .5) / A_STEPS;
+      area += timeSample(t);
+    }
+    area *= (T_MAX - T_MIN) / A_STEPS;
+    F.label(ctx, `∫x dt ≈ ${area.toFixed(2)}`, left + 4, bottom - 8, 'rgba(151,170,199,.32)', 8);
+  }
+
+  function drawFreq() {
+    const { ctx, w, h } = fCv;
+    if (!w || !h) return;
+    F.clear(ctx, w, h);
+    const left = 38, right = w - 18, top = 22, bottom = h - 30;
+    const amp = (bottom - top) * 0.86;
+    const xOf = f => left + (f - F_MIN) / (F_MAX - F_MIN) * (right - left);
+    const yOf = v => bottom - v * amp;
+
+    const N = 900;
+    let max = 1e-12;
+    const raw = [];
+    for (let i = 0; i <= N; i++) {
+      const f = F_MIN + (F_MAX - F_MIN) * i / N;
+      const v = CONFIG[key].mag(f, param);
+      raw.push([f, v]);
+      if (v > max) max = v;
+    }
+    const pts = raw.map(([f, v]) => [xOf(f), yOf(v / max)]);
+
+    F.grid(ctx, left, top, right - left, bottom - top, (right - left) / 8, (bottom - top) / 4);
+    F.line(ctx, left, bottom, right, bottom, 'rgba(151,170,199,.2)', 1);
+    const fill = ctx.createLinearGradient(0, top, 0, bottom);
+    fill.addColorStop(0, 'rgba(125,211,252,.17)');
+    fill.addColorStop(1, 'rgba(125,211,252,.008)');
+    F.fillArea(ctx, pts, bottom, fill);
+    F.polyline(ctx, pts, 'rgba(125,211,252,.9)', 1.6);
+    F.line(ctx, xOf(0), top, xOf(0), bottom, 'rgba(151,170,199,.18)', 1);
+
+    for (const f of [-4, -2, 0, 2, 4]) {
+      F.label(ctx, f === 0 ? '0' : `${f}`, xOf(f), bottom + 13, 'rgba(151,170,199,.38)', 8, 'center');
+    }
+    F.label(ctx, '|X(f)|', left - 10, top + 3, 'rgba(125,211,252,.55)', 9, 'right', 'italic 11px Georgia, serif');
+    F.label(ctx, '负频率', left + 5, top + 8, 'rgba(167,139,250,.35)', 8);
+    F.label(ctx, '正频率', xOf(0) + 6, top + 8, 'rgba(125,211,252,.4)', 8);
+
+    if (key === 'gauss') {
+      const df = 1 / (2 * Math.SQRT2 * Math.PI * param);
+      const x1 = xOf(-df), x2 = xOf(df);
+      const yy = bottom - 11;
+      F.line(ctx, x1, yy, x2, yy, 'rgba(251,191,36,.55)', 1);
+      F.line(ctx, x1, yy - 4, x1, yy + 4, 'rgba(251,191,36,.55)', 1);
+      F.line(ctx, x2, yy - 4, x2, yy + 4, 'rgba(251,191,36,.55)', 1);
+      F.label(ctx, 'Δf', (x1 + x2) / 2, yy - 9, 'rgba(251,191,36,.7)', 8, 'center');
+    }
+
+    if (key === 'double') {
+      F.label(ctx, '条纹间隔 1/2T', xOf(0) + 14, yOf(1) - 8, 'rgba(251,191,36,.55)', 8);
+    }
+    F.label(ctx, '峰值归一化', right - 2, top + 6, 'rgba(151,170,199,.25)', 7.5, 'right');
+  }
+
+  setPreset('rect');
+  tCv.onResize = draw;
+  fCv.onResize = draw;
+  draw();
+})();
+
+</script>
+<script>
+/* 05: ideal low-pass filtering, convolution theorem in action. */
+(() => {
+  'use strict';
+  const F = window.FX;
+  const { TAU, clamp, colors } = F;
+  const cv = F.fitCanvas('filterCanvas');
+  if (!cv) return;
+
+  const $ = id => document.getElementById(id);
+  const cutoffOut = $('filterCutoffOut');
+  const harmonicsOut = $('filterHarmonics');
+  const noteEl = $('filterNote');
+  const typeRoot = $('filterType');
+  const typeNameEl = $('filterTypeName');
+  const hintEl = $('filterHint');
+  if (!$('filterCutoff')) return;
+
+  const N = 1024;
+  const FS = 1024;
+  const FUND = 8;
+  const original = new Float64Array(N);
+  const origRe = new Float64Array(N);
+  const origIm = new Float64Array(N);
+  const filtered = new Float64Array(N);
+  let cutoff = 24;
+  const state = { type: 'ideal' };
+
+  for (let n = 0; n < N; n++) {
+    const t = n / N;
+    const sq = Math.sin(TAU * FUND * t) >= 0 ? 1 : -1;
+    const high = 0.2 * Math.sin(TAU * 157 * t);
+    original[n] = (sq + high) / 1.2;
+  }
+  origRe.set(original);
+  F.fft(origRe, origIm, false);
+
+  const mags = new Float64Array(N / 2 + 1);
+  let maxMag = 1e-9;
+  for (let k = 0; k <= N / 2; k++) {
+    mags[k] = Math.hypot(origRe[k], origIm[k]) / N;
+    maxMag = Math.max(maxMag, mags[k]);
+  }
+
+  const range = F.bindRange('filterCutoff', v => {
+    cutoff = Math.round(v);
+    updateUI();
+    applyFilter();
+    draw();
+  });
+
+  if (typeRoot) {
+    typeRoot.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn || !btn.dataset.filter) return;
+      typeRoot.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      state.type = btn.dataset.filter;
+      updateUI();
+      applyFilter();
+      draw();
+    });
+  }
+
+  const NOTE = {
+    ideal: '理想低通 H(f) 是一个矩形，所以 h(t) 是 sinc；sinc 的旁瓣造成吉布斯振铃。',
+    rc: '一阶 RC：|H| 平滑下降，没有 sinc 式振铃，但过渡带宽、高频衰减慢。',
+    butter: '二阶巴特沃斯：过渡带更陡，仍没有 sinc 式振铃；阶数越高越接近砖墙，代价是相位失真变大。'
+  };
+
+  const TYPE_INFO = {
+    ideal: { name: '理想低通滤波器', hint: '被截掉的频率越多，边缘振铃越明显' },
+    rc: { name: '一阶 RC 低通', hint: '平滑滚降：没有 sinc 振铃，但过渡带宽、高频衰减慢' },
+    butter: { name: '巴特沃斯低通 · 2 阶', hint: '过渡带更陡，仍没有 sinc 振铃' }
+  };
+
+  function updateUI() {
+    if (cutoffOut) cutoffOut.textContent = cutoff + ' Hz';
+    if (typeNameEl) typeNameEl.textContent = TYPE_INFO[state.type].name;
+    if (hintEl) hintEl.textContent = TYPE_INFO[state.type].hint;
+    if (harmonicsOut) {
+      if (state.type === 'ideal') {
+        let count = 0;
+        for (let f = FUND; f <= cutoff; f += FUND) if ((f / FUND) % 2 === 1) count++;
+        if (count <= 0) harmonicsOut.textContent = '几乎没有成分 · 接近静音';
+        else if (count === 1) harmonicsOut.textContent = '仅基波 (8 Hz)';
+        else harmonicsOut.textContent = `基波 + ${count - 1} 个奇次谐波 (≤ ${cutoff} Hz)`;
+      } else if (state.type === 'rc') {
+        harmonicsOut.textContent = `−3 dB 在 ${cutoff} Hz · 一阶滚降 −20 dB/dec`;
+      } else {
+        harmonicsOut.textContent = `−3 dB 在 ${cutoff} Hz · 二阶滚降 −40 dB/dec`;
+      }
+    }
+    if (noteEl) noteEl.textContent = NOTE[state.type];
+  }
+
+  function responseAt(f) {
+    if (state.type === 'ideal') return f <= cutoff ? 1 : 0;
+    if (state.type === 'rc') return 1 / Math.sqrt(1 + Math.pow(f / cutoff, 2));
+    return 1 / Math.sqrt(1 + Math.pow(f / cutoff, 4));
+  }
+
+  function applyFilter() {
+    const re = new Float64Array(origRe);
+    const im = new Float64Array(origIm);
+    const df = FS / N;
+    for (let k = 0; k <= N / 2; k++) {
+      const H = responseAt(k * df);
+      re[k] *= H; im[k] *= H;
+      if (k > 0 && k < N / 2) {
+        re[N - k] *= H; im[N - k] *= H;
+      }
+    }
+    // remove tiny DC so the waveform stays centered
+    re[0] = 0; im[0] = 0;
+    F.fft(re, im, true);
+    for (let n = 0; n < N; n++) filtered[n] = re[n];
+  }
+
+  function draw() {
+    const { ctx, w, h } = cv;
+    if (!w || !h) return;
+    F.clear(ctx, w, h);
+
+    const left = 38, right = w - 18;
+    const top = 24, splitY = h * 0.56;
+    const timeBottom = splitY - 18;
+    const specTop = splitY + 26, specBottom = h - 30;
+    const mid = (top + timeBottom) * 0.5;
+
+    let peak = 1;
+    for (let n = 0; n < N; n++) {
+      peak = Math.max(peak, Math.abs(original[n]), Math.abs(filtered[n]));
+    }
+    const amp = (timeBottom - top) * 0.40;
+    const xOfT = t => left + t * (right - left);
+    const yOfT = v => mid - v / peak * amp;
+    const xOfF = f => left + clamp(f, 0, 200) / 200 * (right - left);
+    const yOfF = m => specBottom - clamp(m / maxMag, 0, 1) * (specBottom - specTop) * 0.90;
+
+    // divider
+    F.line(ctx, 16, splitY, w - 16, splitY, 'rgba(151,170,199,.1)', 1);
+    F.label(ctx, '时域 · 滤波前后', left, 12, 'rgba(151,170,199,.48)', 8.5);
+    F.label(ctx, state.type === 'ideal' ? '频域 / Hz · 被 H(f) 截断' : '频域 / Hz · H(f) 平滑滚降', left, splitY + 12, 'rgba(151,170,199,.48)', 8.5);
+
+    // time grid
+    F.grid(ctx, left, top, right - left, timeBottom - top, (right - left) / 4, (timeBottom - top) / 4);
+    F.line(ctx, left, mid, right, mid, 'rgba(151,170,199,.18)', 1);
+    for (let s = 0; s <= 1.001; s += .25) {
+      F.label(ctx, `${s.toFixed(2)} s`, xOfT(s), timeBottom + 13, 'rgba(151,170,199,.3)', 7.5, 'center');
+    }
+
+    const pOrig = [], pFilt = [];
+    for (let n = 0; n < N; n += 1) {
+      const t = n / (N - 1);
+      pOrig.push([xOfT(t), yOfT(original[n])]);
+      pFilt.push([xOfT(t), yOfT(filtered[n])]);
+    }
+    F.polyline(ctx, pOrig, 'rgba(251,191,36,.28)', 1, [3, 4]);
+    const fill = ctx.createLinearGradient(0, top, 0, timeBottom);
+    fill.addColorStop(0, 'rgba(94,234,212,.12)');
+    fill.addColorStop(.5, 'rgba(94,234,212,.015)');
+    fill.addColorStop(1, 'rgba(94,234,212,.07)');
+    F.fillArea(ctx, pFilt, mid, fill);
+    F.polyline(ctx, pFilt, 'rgba(94,234,212,.95)', 1.6);
+    F.label(ctx, '原始', right - 2, top + 4, 'rgba(251,191,36,.4)', 8, 'right');
+    F.label(ctx, '滤波后', right - 2, top + 15, 'rgba(94,234,212,.6)', 8, 'right');
+
+    // spectrum grid
+    F.grid(ctx, left, specTop, right - left, specBottom - specTop, (right - left) / 8, (specBottom - specTop) / 3);
+    F.line(ctx, left, specBottom, right, specBottom, 'rgba(151,170,199,.18)', 1);
+
+    // removed / attenuated region
+    const xCut = xOfF(cutoff);
+    ctx.save();
+    if (state.type === 'ideal') {
+      ctx.fillStyle = 'rgba(251,113,133,.035)';
+      ctx.fillRect(xCut, specTop, right - xCut, specBottom - specTop);
+    } else {
+      const dim = ctx.createLinearGradient(xCut, 0, right, 0);
+      dim.addColorStop(0, 'rgba(251,113,133,.012)');
+      dim.addColorStop(1, 'rgba(251,113,133,.075)');
+      ctx.fillStyle = dim;
+      ctx.fillRect(xCut, specTop, right - xCut, specBottom - specTop);
+    }
+    ctx.restore();
+
+    // original stems
+    for (let k = 1; k <= 200; k++) {
+      const x = xOfF(k);
+      const y = yOfF(mags[k]);
+      F.line(ctx, x, specBottom, x, y, 'rgba(251,191,36,.19)', 1);
+    }
+    // kept stems
+    for (let k = 1; k <= Math.min(200, cutoff); k++) {
+      const x = xOfF(k);
+      const y = yOfF(mags[k]);
+      F.line(ctx, x, specBottom, x, y, 'rgba(94,234,212,.75)', 1);
+      if (mags[k] / maxMag > .04) F.dot(ctx, x, y, 1.5, colors.cyan);
+    }
+
+    // frequency response H(f)
+    const yH = specTop + 8;
+    if (state.type === 'ideal') {
+      F.line(ctx, left, yH, xCut, yH, 'rgba(238,243,251,.5)', 1.2);
+      F.line(ctx, xCut, yH, xCut, yH + 9, 'rgba(238,243,251,.5)', 1.2);
+      F.line(ctx, xCut, yH + 9, right, yH + 9, 'rgba(238,243,251,.24)', 1, [3, 3]);
+    } else {
+      const hPts = [];
+      for (let f = 0; f <= 200; f += 2) {
+        hPts.push([xOfF(f), yH + (1 - responseAt(f)) * 26]);
+      }
+      F.polyline(ctx, hPts, 'rgba(238,243,251,.55)', 1.2);
+      const y3 = yH + (1 - Math.SQRT1_2) * 26;
+      F.dot(ctx, xCut, y3, 2, 'rgba(251,191,36,.75)');
+      F.line(ctx, xCut, yH, xCut, y3 + 4, 'rgba(251,191,36,.22)', 1, [2, 3]);
+    }
+    F.label(ctx, 'H(f)', left + 4, yH - 7, 'rgba(238,243,251,.45)', 8);
+
+    // cutoff marker
+    F.line(ctx, xCut, specTop, xCut, specBottom, 'rgba(251,191,36,.65)', 1, [4, 4]);
+    F.label(ctx, `fc = ${cutoff} Hz`, clamp(xCut + 6, left, right - 8), specTop + 18, 'rgba(251,191,36,.8)', 8.5, xCut > right - 80 ? 'right' : 'left');
+    F.label(ctx, state.type === 'ideal' ? '被滤掉' : '被衰减', right - 4, specBottom - 8, 'rgba(251,113,133,.55)', 8, 'right');
+
+    for (const f of [0, 50, 100, 150, 200]) {
+      F.label(ctx, String(f), xOfF(f), specBottom + 13, 'rgba(151,170,199,.3)', 7.5, 'center');
+    }
+
+    // annotate fundamental
+    const fundX = xOfF(FUND);
+    F.label(ctx, '基波 8 Hz', fundX + 6, specBottom - 8, 'rgba(94,234,212,.7)', 8);
+  }
+
+  updateUI();
+  applyFilter();
+  draw();
+  cv.onResize = draw;
+})();
+
+</script>
+<script>
+/* 06: sampling and aliasing. */
+(() => {
+  'use strict';
+  const F = window.FX;
+  const { TAU, clamp, colors } = F;
+  const cv = F.fitCanvas('samplingCanvas');
+  if (!cv) return;
+
+  const $ = id => document.getElementById(id);
+  const fIn = $('samplingF'), fsIn = $('samplingFs');
+  const fOut = $('samplingFOut'), fsOut = $('samplingFsOut'), statusEl = $('samplingStatus');
+  const presetRoot = $('samplingPresets');
+  if (!fIn || !fsIn) return;
+
+  const state = { f: 7, fs: 10 };
+  const MAX_FREQ = 44;
+
+  function clearPreset() {
+    if (presetRoot) presetRoot.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+  }
+
+  const rangeF = F.bindRange('samplingF', v => { state.f = v; clearPreset(); update(); });
+  const rangeFs = F.bindRange('samplingFs', v => { state.fs = v; clearPreset(); update(); });
+
+  if (presetRoot) {
+    presetRoot.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn || !btn.dataset.f) return;
+      presetRoot.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      state.f = parseFloat(btn.dataset.f);
+      state.fs = parseFloat(btn.dataset.fs);
+      rangeF.set(state.f);
+      rangeFs.set(state.fs);
+      update();
+    });
+  }
+
+  function aliasInfo() {
+    const { f, fs } = state;
+    const signed = f - fs * Math.round(f / fs);
+    return { signed, apparent: Math.abs(signed), nyquist: fs / 2 };
+  }
+
+  function update() {
+    const { f, fs } = state;
+    const a = aliasInfo();
+    if (fOut) fOut.textContent = f.toFixed(1) + ' Hz';
+    if (fsOut) fsOut.textContent = fs.toFixed(1) + ' Hz';
+    if (statusEl) {
+      let text, cls;
+      if (Math.abs(f - fs / 2) < .06) {
+        text = '临界：采样点全落在零点，无法确定频率';
+        cls = 'danger';
+      } else if (f < fs / 2) {
+        text = `安全：fs > 2f，可无歧义重建（${f.toFixed(1)} Hz）`;
+        cls = 'safe';
+      } else if (a.apparent < .06) {
+        text = '混叠到 0 Hz：采样点几乎静止';
+        cls = 'danger';
+      } else {
+        text = `混叠：真实 ${f.toFixed(1)} Hz → 表观 ${a.apparent.toFixed(1)} Hz`;
+        cls = 'danger';
+      }
+      statusEl.textContent = text;
+      statusEl.className = 'stat-pill ' + cls;
+    }
+    draw();
+  }
+
+  function draw() {
+    const { ctx, w, h } = cv;
+    if (!w || !h) return;
+    F.clear(ctx, w, h);
+    const { f, fs } = state;
+    const a = aliasInfo();
+
+    const left = 40, right = w - 20;
+    const waveTop = 30, waveBottom = h * 0.60;
+    const mid = (waveTop + waveBottom) / 2;
+    const amp = (waveBottom - waveTop) * 0.39;
+    const xOfT = t => left + t * (right - left);
+    const yOfT = v => mid - v * amp;
+    const rulerTop = h * 0.74, rulerBottom = h - 38;
+
+    F.label(ctx, '连续波 vs. 采样点', left, 13, 'rgba(151,170,199,.48)', 8.5);
+    F.label(ctx, `Ts = ${(1000 / fs).toFixed(1)} ms`, right, 13, 'rgba(151,170,199,.35)', 8, 'right');
+
+    // waveform grid
+    F.grid(ctx, left, waveTop, right - left, waveBottom - waveTop, (right - left) / 8, (waveBottom - waveTop) / 4);
+    F.line(ctx, left, mid, right, mid, 'rgba(151,170,199,.18)', 1);
+    for (let t = 0; t <= 1.001; t += .25) {
+      F.label(ctx, t === 0 ? '0' : `${t.toFixed(2)} s`, xOfT(t), waveBottom + 14, 'rgba(151,170,199,.3)', 7.5, 'center');
+    }
+
+    const truePts = [];
+    const N = 800;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      truePts.push([xOfT(t), yOfT(Math.sin(TAU * f * t))]);
+    }
+    F.polyline(ctx, truePts, 'rgba(251,191,36,.88)', 1.6);
+
+    // alias curve
+    if (Math.abs(a.signed - f) > 0.01) {
+      const aliasPts = [];
+      for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        aliasPts.push([xOfT(t), yOfT(Math.sin(TAU * a.signed * t))]);
+      }
+      F.polyline(ctx, aliasPts, 'rgba(240,171,252,.8)', 1.4, [5, 4]);
+    }
+
+    // samples
+    const count = Math.floor(fs) + 1;
+    for (let n = 0; n < count; n++) {
+      const t = n / fs;
+      if (t > 1 + 1e-9) break;
+      const v = Math.sin(TAU * f * t);
+      const x = xOfT(t), y = yOfT(v);
+      F.line(ctx, x, mid, x, y, 'rgba(94,234,212,.22)', 1);
+      F.withGlow(ctx, 'rgba(94,234,212,.45)', 7, () => F.dot(ctx, x, y, 2.7, colors.cyan));
+    }
+
+    F.label(ctx, '真实波', right - 4, waveTop + 3, 'rgba(251,191,36,.65)', 8, 'right');
+    F.label(ctx, '采样点', right - 4, waveTop + 15, 'rgba(94,234,212,.65)', 8, 'right');
+    if (Math.abs(a.signed - f) > 0.01) F.label(ctx, '表观波', right - 4, waveTop + 27, 'rgba(240,171,252,.65)', 8, 'right');
+
+    // ── frequency ruler ──
+    F.line(ctx, 16, rulerTop - 15, w - 16, rulerTop - 15, 'rgba(151,170,199,.09)', 1);
+    F.label(ctx, '频率折叠：采样后频谱以 fs 为周期复制', left, rulerTop - 28, 'rgba(151,170,199,.48)', 8.5);
+    const rTop = rulerTop, rBot = rulerBottom;
+    const xOfF = fq => left + clamp(fq / MAX_FREQ, 0, 1) * (right - left);
+
+    // baseband shading
+    const nyqX = xOfF(fs / 2);
+    ctx.save();
+    const bandGrad = ctx.createLinearGradient(left, 0, nyqX, 0);
+    bandGrad.addColorStop(0, 'rgba(94,234,212,.10)');
+    bandGrad.addColorStop(1, 'rgba(94,234,212,.035)');
+    ctx.fillStyle = bandGrad;
+    ctx.fillRect(left, rTop, Math.max(0, nyqX - left), rBot - rTop);
+    ctx.restore();
+    F.line(ctx, left, rBot, right, rBot, 'rgba(151,170,199,.2)', 1);
+
+    for (let fq = 0; fq <= MAX_FREQ; fq += 5) {
+      F.line(ctx, xOfF(fq), rTop + 8, xOfF(fq), rBot, 'rgba(151,170,199,.06)', 1);
+      F.label(ctx, String(fq), xOfF(fq), rBot + 13, 'rgba(151,170,199,.3)', 7.5, 'center');
+    }
+    F.label(ctx, 'Hz', right - 2, rBot + 13, 'rgba(151,170,199,.25)', 7.5, 'right');
+
+    // Nyquist
+    F.line(ctx, nyqX, rTop, nyqX, rBot, 'rgba(251,191,36,.3)', 1, [3, 4]);
+    F.label(ctx, `fs/2 = ${(fs / 2).toFixed(1)}`, nyqX + 4, rTop + 10, 'rgba(251,191,36,.5)', 7.5);
+    F.label(ctx, '折叠镜', nyqX + 4, rTop + 21, 'rgba(251,191,36,.3)', 7, 'left');
+
+    // spectral replicas
+    const copies = [];
+    for (let n = 0; n <= 3; n++) {
+      for (const sgn of [-1, 1]) {
+        const fq = n * fs + sgn * f;
+        if (fq >= 0 && fq <= MAX_FREQ) copies.push({ fq, n, sgn });
+      }
+    }
+    const seen = new Set();
+    for (const c of copies) {
+      const key = c.fq.toFixed(3);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const x = xOfF(c.fq);
+      const inBase = c.fq <= fs / 2 + 1e-6;
+      F.line(ctx, x, rBot - 2, x, rTop + 6, inBase ? 'rgba(240,171,252,.55)' : 'rgba(151,170,199,.2)', 1, inBase ? null : [2, 3]);
+      if (inBase) F.dot(ctx, x, rTop + 6, 1.8, 'rgba(240,171,252,.9)');
+    }
+
+    // true and apparent
+    const xTrue = xOfF(f);
+    F.line(ctx, xTrue, rBot, xTrue, rTop + 3, 'rgba(251,191,36,.95)', 1.6);
+    F.dot(ctx, xTrue, rTop + 3, 2.6, colors.gold, 10);
+    F.label(ctx, `f = ${f.toFixed(1)}`, xTrue, rTop - 5, 'rgba(251,191,36,.85)', 8, 'center');
+
+    const xAlias = xOfF(a.apparent);
+    if (Math.abs(a.apparent - f) > .05) {
+      F.line(ctx, xAlias, rBot, xAlias, rTop + 6, 'rgba(240,171,252,.95)', 1.6);
+      F.dot(ctx, xAlias, rTop + 6, 2.6, colors.pink, 10);
+      F.label(ctx, `${a.apparent.toFixed(1)} Hz`, xAlias, rTop + 30, 'rgba(240,171,252,.9)', 8.5, 'center');
+    }
+    F.label(ctx, '真实', xTrue + 5, rBot - 8, 'rgba(251,191,36,.5)', 7.5);
+
+    F.label(ctx, '基带', left + 5, rTop + 10, 'rgba(94,234,212,.5)', 7.5);
+    F.label(ctx, '频谱副本', right - 4, rTop + 10, 'rgba(151,170,199,.3)', 7.5, 'right');
+  }
+
+  update();
+  cv.onResize = draw;
+})();
+
+</script>
+<script>
+/* 07: short-time Fourier transform / spectrogram. */
+(() => {
+  'use strict';
+  const F = window.FX;
+  const { TAU, clamp, colors } = F;
+  const cv = F.fitCanvas('stftCanvas');
+  if (!cv) return;
+
+  const $ = id => document.getElementById(id);
+  const winInput = $('stftWin');
+  const winOut = $('stftWinOut');
+  const resOut = $('stftRes');
+  const presetRoot = $('stftPresets');
+  if (!winInput) return;
+
+  const SR = 4096;
+  const DUR = 3;
+  const LEN = SR * DUR;
+  const FMAX = 2000;
+  const WINDOWS = [64, 128, 256, 512, 1024];
+  const COLS = 420, ROWS = 220;
+  const state = { key: 'chirp', winIdx: 3, cursor: null, cache: {}, spec: null, envelope: null };
+
+  const LUT = buildLUT();
+  const sigRoot = presetRoot;
+
+  if (sigRoot) {
+    sigRoot.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn || !btn.dataset.snd) return;
+      sigRoot.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      state.key = btn.dataset.snd;
+      state.envelope = null;
+      state.spec = null;
+      ensureSound();
+      buildSpectrogram();
+      updateUI();
+      draw();
+    });
+  }
+
+  F.bindRange('stftWin', v => {
+    state.winIdx = clamp(Math.round(v), 0, WINDOWS.length - 1);
+    buildSpectrogram();
+    updateUI();
+    draw();
+  });
+
+  cv.canvas.addEventListener('pointermove', e => {
+    const rect = cv.canvas.getBoundingClientRect();
+    state.cursor = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    draw();
+  });
+  cv.canvas.addEventListener('pointerleave', () => {
+    state.cursor = null;
+    draw();
+  });
+
+  function updateUI() {
+    const W = WINDOWS[state.winIdx];
+    const ms = W / SR * 1000;
+    const df = SR / W;
+    if (winOut) winOut.textContent = `${ms.toFixed(0)} ms`;
+    if (resOut) resOut.textContent = `Δf ≈ ${df.toFixed(0)} Hz · Δt ≈ ${ms.toFixed(0)} ms`;
+  }
+
+  function lcg(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (1664525 * s + 1013904223) >>> 0;
+      return s / 4294967296 * 2 - 1;
+    };
+  }
+
+  function ensureSound() {
+    if (state.cache[state.key]) return state.cache[state.key];
+    const data = new Float32Array(LEN);
+    if (state.key === 'chirp') {
+      const f0 = 180, f1 = 1650;
+      let phase = 0;
+      for (let i = 0; i < LEN; i++) {
+        const t = i / SR;
+        const f = f0 + (f1 - f0) * t / DUR;
+        phase += TAU * f / SR;
+        const env = Math.min(1, t / .12, (DUR - t) / .25);
+        data[i] = Math.sin(phase) * Math.max(0, env) * .7;
+      }
+    } else if (state.key === 'chord') {
+      const notes = [
+        { f: 261.63, start: .12, dur: 2.6 },
+        { f: 329.63, start: .72, dur: 2.1 },
+        { f: 392.00, start: 1.32, dur: 1.6 },
+        { f: 523.25, start: 1.92, dur: 1.0 }
+      ];
+      for (const note of notes) {
+        const s0 = Math.floor(note.start * SR), s1 = Math.min(LEN, Math.floor((note.start + note.dur) * SR));
+        for (let i = s0; i < s1; i++) {
+          const dt = (i - s0) / SR;
+          const env = Math.min(1, dt / .015) * Math.exp(-dt / 1.4);
+          let v = 0;
+          for (let h = 1; h <= 5; h++) v += Math.sin(TAU * note.f * h * dt + h * .3) / h;
+          data[i] += v * env * .16;
+        }
+      }
+    } else {
+      const rand = lcg(987654321);
+      const kickTimes = [.2, .92, 1.64, 2.36];
+      for (const start of kickTimes) {
+        const s0 = Math.floor(start * SR);
+        let phase = 0;
+        for (let i = s0; i < Math.min(LEN, s0 + SR * .5); i++) {
+          const dt = (i - s0) / SR;
+          const f = 46 + 120 * Math.exp(-dt * 16);
+          phase += TAU * f / SR;
+          data[i] += Math.sin(phase) * Math.exp(-dt * 9) * .8;
+        }
+      }
+      for (let start = .08; start < DUR; start += .28) {
+        const s0 = Math.floor(start * SR);
+        for (let i = s0; i < Math.min(LEN, s0 + SR * .09); i++) {
+          const dt = (i - s0) / SR;
+          data[i] += rand() * Math.exp(-dt * 55) * .18;
+        }
+      }
+    }
+    let max = 1e-9;
+    for (let i = 0; i < LEN; i++) max = Math.max(max, Math.abs(data[i]));
+    for (let i = 0; i < LEN; i++) data[i] *= .9 / max;
+    state.cache[state.key] = data;
+    return data;
+  }
+
+  function envelopeOf(data, bins = 800) {
+    const top = new Float32Array(bins), bot = new Float32Array(bins);
+    for (let b = 0; b < bins; b++) {
+      const s0 = Math.floor(b / bins * LEN), s1 = Math.max(s0 + 1, Math.floor((b + 1) / bins * LEN));
+      let mn = 0, mx = 0;
+      for (let i = s0; i < s1; i++) {
+        if (data[i] < mn) mn = data[i];
+        if (data[i] > mx) mx = data[i];
+      }
+      top[b] = mx; bot[b] = mn;
+    }
+    return { top, bot };
+  }
+
+  function hann(W) {
+    const w = new Float64Array(W);
+    for (let i = 0; i < W; i++) w[i] = .5 - .5 * Math.cos(TAU * i / (W - 1));
+    return w;
+  }
+
+  function buildSpectrogram() {
+    const data = ensureSound();
+    if (!state.envelope) state.envelope = envelopeOf(data);
+    const W = WINDOWS[state.winIdx];
+    const win = hann(W);
+    const winSum = win.reduce((a, b) => a + b, 0) || 1;
+    const mags = new Float32Array(COLS * ROWS);
+    const re = new Float64Array(W), im = new Float64Array(W);
+    let max = 1e-9;
+
+    for (let j = 0; j < COLS; j++) {
+      const center = (j + .5) / COLS * LEN;
+      const start = Math.round(center - W / 2);
+      for (let i = 0; i < W; i++) {
+        const idx = start + i;
+        re[i] = (idx >= 0 && idx < LEN ? data[idx] : 0) * win[i];
+        im[i] = 0;
+      }
+      F.fft(re, im, false);
+      for (let r = 0; r < ROWS; r++) {
+        const freq = (1 - (r + .5) / ROWS) * FMAX;
+        let bin = Math.round(freq / SR * W);
+        bin = clamp(bin, 0, W / 2);
+        const m = Math.hypot(re[bin], im[bin]) * 2 / winSum;
+        mags[r * COLS + j] = m;
+        if (m > max) max = m;
+      }
+    }
+
+    const cvs = document.createElement('canvas');
+    cvs.width = COLS; cvs.height = ROWS;
+    const c2 = cvs.getContext('2d');
+    const img = c2.createImageData(COLS, ROWS);
+    const floorDb = -78;
+    for (let i = 0; i < mags.length; i++) {
+      const m = mags[i];
+      const db = 20 * Math.log10(m / max + 1e-9);
+      const v = clamp((db - floorDb) / -floorDb, 0, 1);
+      const c = LUT[Math.round(v * 255)];
+      img.data[i * 4] = c[0];
+      img.data[i * 4 + 1] = c[1];
+      img.data[i * 4 + 2] = c[2];
+      img.data[i * 4 + 3] = 255;
+    }
+    c2.putImageData(img, 0, 0);
+    state.spec = cvs;
+  }
+
+  function buildLUT() {
+    const stops = [
+      [0, [5, 7, 12]],
+      [.16, [10, 24, 46]],
+      [.34, [12, 63, 94]],
+      [.52, [22, 132, 138]],
+      [.68, [45, 205, 190]],
+      [.82, [251, 191, 36]],
+      [.93, [255, 240, 196]],
+      [1, [255, 255, 248]]
+    ];
+    const lut = [];
+    for (let i = 0; i < 256; i++) {
+      const t = i / 255;
+      let a = stops[0], b = stops[stops.length - 1];
+      for (let s = 0; s < stops.length - 1; s++) {
+        if (t >= stops[s][0] && t <= stops[s + 1][0]) { a = stops[s]; b = stops[s + 1]; break; }
+      }
+      const u = (t - a[0]) / (b[0] - a[0] || 1);
+      lut.push([
+        Math.round(a[1][0] + (b[1][0] - a[1][0]) * u),
+        Math.round(a[1][1] + (b[1][1] - a[1][1]) * u),
+        Math.round(a[1][2] + (b[1][2] - a[1][2]) * u)
+      ]);
+    }
+    return lut;
+  }
+
+  function draw() {
+    const { ctx, w, h } = cv;
+    if (!w || !h) return;
+    F.clear(ctx, w, h);
+    const data = ensureSound();
+    if (!state.spec) buildSpectrogram();
+    if (!state.envelope) state.envelope = envelopeOf(data);
+
+    const left = 48, right = w - 18;
+    const waveTop = 28, waveBottom = h * 0.30;
+    const specTop = h * 0.39, specBottom = h - 44;
+    const specW = right - left, specH = specBottom - specTop;
+    const xOfT = t => left + t / DUR * (right - left);
+    const yOfF = f => specBottom - f / FMAX * specH;
+
+    // ── waveform ──
+    F.label(ctx, '波形 · 选中窗口决定「看多细」', left, 13, 'rgba(151,170,199,.48)', 8.5);
+    const mid = (waveTop + waveBottom) / 2;
+    const amp = (waveBottom - waveTop) * .44;
+    F.grid(ctx, left, waveTop, specW, waveBottom - waveTop, specW / 12, (waveBottom - waveTop) / 3);
+    F.line(ctx, left, mid, right, mid, 'rgba(151,170,199,.14)', 1);
+
+    const env = state.envelope;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(left, mid);
+    for (let i = 0; i < env.top.length; i++) {
+      const x = left + i / (env.top.length - 1) * specW;
+      ctx.lineTo(x, mid - env.top[i] * amp);
+    }
+    for (let i = env.bot.length - 1; i >= 0; i--) {
+      const x = left + i / (env.bot.length - 1) * specW;
+      ctx.lineTo(x, mid - env.bot[i] * amp);
+    }
+    ctx.closePath();
+    const envG = ctx.createLinearGradient(0, waveTop, 0, waveBottom);
+    envG.addColorStop(0, 'rgba(125,211,252,.35)');
+    envG.addColorStop(.5, 'rgba(94,234,212,.16)');
+    envG.addColorStop(1, 'rgba(167,139,250,.22)');
+    ctx.fillStyle = envG;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(125,211,252,.35)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+
+    // window band
+    const W = WINDOWS[state.winIdx];
+    const winSec = W / SR;
+    const centerT = 1.5;
+    const bx = xOfT(centerT - winSec / 2), bw = Math.max(2, xOfT(centerT + winSec / 2) - bx);
+    ctx.save();
+    ctx.fillStyle = 'rgba(251,191,36,.08)';
+    ctx.fillRect(bx, waveTop, bw, waveBottom - waveTop);
+    ctx.strokeStyle = 'rgba(251,191,36,.55)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.strokeRect(bx, waveTop, bw, waveBottom - waveTop);
+    ctx.restore();
+    F.label(ctx, `窗口 ${(winSec * 1000).toFixed(0)} ms`, clamp(bx + bw + 6, left, right - 4), waveTop - 10, 'rgba(251,191,36,.75)', 8, bx + bw > right - 90 ? 'right' : 'left');
+    for (let t = 0; t <= 3; t++) {
+      F.label(ctx, `${t}s`, xOfT(t), waveBottom + 12, 'rgba(151,170,199,.3)', 7.5, 'center');
+    }
+
+    // ── spectrogram ──
+    F.line(ctx, 16, specTop - 10, w - 16, specTop - 10, 'rgba(151,170,199,.09)', 1);
+    if (state.spec) {
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(state.spec, left, specTop, specW, specH);
+      ctx.restore();
+    }
+
+    // spectrogram grid
+    ctx.save();
+    ctx.strokeStyle = 'rgba(238,243,251,.08)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 4]);
+    for (let f = 0; f <= FMAX; f += 500) {
+      const y = yOfF(f);
+      ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(right, y); ctx.stroke();
+    }
+    for (let t = 0; t <= 3; t++) {
+      const x = xOfT(t);
+      ctx.beginPath(); ctx.moveTo(x, specTop); ctx.lineTo(x, specBottom); ctx.stroke();
+    }
+    ctx.restore();
+
+    // axes
+    for (let f = 0; f <= FMAX; f += 500) {
+      F.label(ctx, String(f), left - 8, yOfF(f), 'rgba(151,170,199,.4)', 8, 'right');
+    }
+    F.label(ctx, 'Hz', left - 8, specTop - 10, 'rgba(151,170,199,.25)', 7.5, 'right');
+    for (let t = 0; t <= 3; t++) {
+      F.label(ctx, `${t}s`, xOfT(t), specBottom + 13, 'rgba(151,170,199,.3)', 7.5, 'center');
+    }
+    F.line(ctx, left, specBottom, right, specBottom, 'rgba(151,170,199,.25)', 1);
+
+    // selected time marker
+    const mx = xOfT(centerT);
+    F.line(ctx, mx, specTop, mx, specBottom, 'rgba(251,191,36,.45)', 1, [3, 4]);
+
+    // cursor crosshair
+    if (state.cursor) {
+      const c = state.cursor;
+      if (c.x >= left && c.x <= right && c.y >= specTop && c.y <= specBottom) {
+        F.line(ctx, c.x, specTop, c.x, specBottom, 'rgba(255,255,255,.35)', 1);
+        F.line(ctx, left, c.y, right, c.y, 'rgba(255,255,255,.18)', 1);
+        F.dot(ctx, c.x, c.y, 2.2, 'rgba(255,255,255,.8)');
+        const t = (c.x - left) / specW * DUR;
+        const fq = (specBottom - c.y) / specH * FMAX;
+        F.label(ctx, `t = ${t.toFixed(2)} s · f = ${fq.toFixed(0)} Hz`, right - 4, specTop + 11, 'rgba(238,243,251,.75)', 8.5, 'right');
+      }
+    }
+
+    // color scale
+    const cbW = 100, cbH = 7;
+    const cbX = right - cbW, cbY = specBottom + 26;
+    const cb = ctx.createLinearGradient(cbX, 0, cbX + cbW, 0);
+    for (let i = 0; i <= 10; i++) {
+      const c = LUT[Math.round(i / 10 * 255)];
+      cb.addColorStop(i / 10, `rgb(${c[0]},${c[1]},${c[2]})`);
+    }
+    ctx.save();
+    ctx.fillStyle = cb;
+    ctx.fillRect(cbX, cbY, cbW, cbH);
+    ctx.restore();
+    F.label(ctx, '弱', cbX - 6, cbY + 3, 'rgba(151,170,199,.35)', 7.5, 'right');
+    F.label(ctx, '强', cbX + cbW + 6, cbY + 3, 'rgba(151,170,199,.35)', 7.5, 'left');
+  }
+
+  ensureSound();
+  buildSpectrogram();
+  updateUI();
+  draw();
+  cv.onResize = draw;
+})();
+
+</script>
+<script>
+/* 08: DFT bins, spectral leakage, windows. */
+(() => {
+  'use strict';
+  const F = window.FX;
+  const { TAU, clamp, colors } = F;
+  const cv = F.fitCanvas('dftCanvas');
+  if (!cv) return;
+
+  const $ = id => document.getElementById(id);
+  const fIn = $('dftF'), fOut = $('dftFOut');
+  const nIn = $('dftN'), nOut = $('dftNOut');
+  const stateEl = $('dftState');
+  const winRoot = $('dftWindow');
+  if (!fIn || !nIn) return;
+
+  const NS = [64, 128, 256, 512];
+  const M = 4096;
+  const state = { f: 8, nIdx: 0, win: 'rect', curve: [], bins: [], raw: [], winVals: [], N: 64, maxAmp: 1 };
+
+  F.bindRange('dftF', v => { state.f = v; update(); });
+  F.bindRange('dftN', v => {
+    state.nIdx = clamp(Math.round(v), 0, NS.length - 1);
+    if (nOut) nOut.textContent = NS[state.nIdx];
+    update();
+  });
+
+  if (winRoot) {
+    winRoot.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn || !btn.dataset.window) return;
+      winRoot.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      state.win = btn.dataset.window;
+      update();
+    });
+  }
+
+  function update() {
+    state.N = NS[state.nIdx];
+    if (fOut) fOut.textContent = state.f.toFixed(2);
+    if (nOut) nOut.textContent = state.N;
+    compute();
+    updateStatus();
+    draw();
+  }
+
+  function updateStatus() {
+    if (!stateEl) return;
+    const closest = Math.abs(state.f - Math.round(state.f));
+    const onBin = closest < .015;
+    let text, cls = '';
+    if (onBin && state.win === 'rect') {
+      text = '刚好落在格点上 · 无泄漏';
+      cls = 'safe';
+    } else if (onBin) {
+      text = '落在格点 · Hann 主瓣拓宽到约 4 个 bin';
+      cls = 'warn';
+    } else if (state.win === 'hann') {
+      text = '落在格点之间 · 泄漏减弱，主瓣变宽';
+      cls = 'warn';
+    } else {
+      text = '落在格点之间 · 能量泄漏到邻居';
+      cls = 'warn';
+    }
+    stateEl.textContent = text;
+    stateEl.className = 'stat-pill ' + cls;
+  }
+
+  function compute() {
+    const N = state.N;
+    const raw = new Float64Array(N);
+    const winVals = new Float64Array(N);
+    const re = new Float64Array(M);
+    const im = new Float64Array(M);
+    for (let n = 0; n < N; n++) {
+      raw[n] = Math.sin(TAU * state.f * n / N);
+      winVals[n] = state.win === 'hann' ? .5 - .5 * Math.cos(TAU * n / (N - 1)) : 1;
+      re[n] = raw[n] * winVals[n];
+    }
+    F.fft(re, im, false);
+    const mags = new Float64Array(M / 2 + 1);
+    let max = 1e-12;
+    for (let m = 0; m <= M / 2; m++) {
+      mags[m] = Math.hypot(re[m], im[m]);
+      max = Math.max(max, mags[m]);
+    }
+    const dbOf = m => clamp(20 * Math.log10((mags[clamp(Math.round(m), 0, M / 2)] || 0) / max + 1e-12), -70, 0);
+
+    const curve = [];
+    const points = 380;
+    for (let i = 0; i <= points; i++) {
+      const fc = i / points * 24;
+      const m = fc * M / N;
+      const m0 = Math.floor(m), m1 = Math.min(M / 2, m0 + 1);
+      const frac = m - m0;
+      const mag = mags[clamp(m0, 0, M / 2)] * (1 - frac) + mags[m1] * frac;
+      curve.push([fc, clamp(20 * Math.log10(mag / max + 1e-12), -70, 0)]);
+    }
+    const bins = [];
+    for (let k = 0; k <= 24; k++) {
+      const m = k * M / N;
+      bins.push({ k, db: dbOf(m) });
+    }
+    state.raw = raw;
+    state.winVals = winVals;
+    state.curve = curve;
+    state.bins = bins;
+    state.maxAmp = 1;
+  }
+
+  function draw() {
+    const { ctx, w, h } = cv;
+    if (!w || !h) return;
+    F.clear(ctx, w, h);
+    const left = 48, right = w - 20;
+    const waveTop = 28, waveBottom = h * 0.31;
+    const specTop = h * 0.42, specBottom = h - 38;
+
+    // ── sample view ──
+    F.label(ctx, `加窗后的 ${state.N} 个样本`, left, 13, 'rgba(151,170,199,.48)', 8.5);
+    F.label(ctx, state.win === 'hann' ? 'Hann 窗 · 两端归零' : '矩形窗 · 突然截断', right, 13, 'rgba(151,170,199,.35)', 8, 'right');
+    const xOfN = n => left + n / (state.N - 1) * (right - left);
+    const mid = (waveTop + waveBottom) / 2;
+    const amp = (waveBottom - waveTop) * .38;
+    F.grid(ctx, left, waveTop, right - left, waveBottom - waveTop, (right - left) / 8, (waveBottom - waveTop) / 3);
+    F.line(ctx, left, mid, right, mid, 'rgba(151,170,199,.16)', 1);
+
+    // window envelope band
+    ctx.save();
+    ctx.beginPath();
+    for (let n = 0; n < state.N; n++) {
+      const x = xOfN(n), y = mid - state.winVals[n] * amp * .94;
+      n === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    for (let n = state.N - 1; n >= 0; n--) {
+      ctx.lineTo(xOfN(n), mid + state.winVals[n] * amp * .94);
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(167,139,250,.055)';
+    ctx.fill();
+    ctx.restore();
+
+    // raw continuous-ish line
+    const rawPts = [];
+    for (let n = 0; n < state.N; n++) rawPts.push([xOfN(n), mid - state.raw[n] * amp]);
+    F.polyline(ctx, rawPts, 'rgba(251,191,36,.3)', 1, [3, 4]);
+
+    // windowed samples
+    for (let n = 0; n < state.N; n++) {
+      const x = xOfN(n);
+      const y = mid - state.raw[n] * state.winVals[n] * amp;
+      F.line(ctx, x, mid, x, y, 'rgba(94,234,212,.16)', 1);
+      if (state.N <= 128 || n % 2 === 0) F.dot(ctx, x, y, state.N > 128 ? 1.3 : 2, 'rgba(94,234,212,.85)');
+    }
+    F.label(ctx, '原始样本', right - 2, waveTop + 4, 'rgba(251,191,36,.4)', 8, 'right');
+
+    // ── spectrum ──
+    F.line(ctx, 16, specTop - 25, w - 16, specTop - 25, 'rgba(151,170,199,.09)', 1);
+    F.label(ctx, '频谱 · 连续 DTFT（线）与 DFT 格点（点）', left, specTop - 35, 'rgba(151,170,199,.48)', 8.5);
+    const yOf = db => specTop + (0 - db) / 70 * (specBottom - specTop);
+    const xOfF = fc => left + fc / 24 * (right - left);
+
+    F.grid(ctx, left, specTop, right - left, specBottom - specTop, (right - left) / 6, (specBottom - specTop) / 3);
+    F.line(ctx, left, specBottom, right, specBottom, 'rgba(151,170,199,.2)', 1);
+
+    // filled spectrum
+    const pts = state.curve.map(([fc, db]) => [xOfF(fc), yOf(db)]);
+    const fill = ctx.createLinearGradient(0, specTop, 0, specBottom);
+    fill.addColorStop(0, 'rgba(125,211,252,.18)');
+    fill.addColorStop(1, 'rgba(125,211,252,.005)');
+    F.fillArea(ctx, pts, specBottom, fill);
+    F.polyline(ctx, pts, 'rgba(125,211,252,.85)', 1.4);
+
+    // DFT bins
+    for (const b of state.bins) {
+      const x = xOfF(b.k), y = yOf(b.db);
+      if (b.db > -68) {
+        F.dot(ctx, x, y, 2.4, 'rgba(251,191,36,.9)');
+        F.line(ctx, x, specBottom, x, Math.min(specBottom - 1, y + 2), 'rgba(251,191,36,.15)', 1);
+      }
+    }
+
+    // axes
+    for (let k = 0; k <= 24; k += 4) {
+      if (k === 24) continue;
+      F.label(ctx, String(k), xOfF(k), specBottom + 13, 'rgba(151,170,199,.35)', 8, 'center');
+    }
+    F.label(ctx, '频率（周期 / 窗口）', right - 2, specBottom + 13, 'rgba(151,170,199,.3)', 7.5, 'right');
+    for (const db of [0, -20, -40, -60]) {
+      F.label(ctx, `${db}`, left - 8, yOf(db), 'rgba(151,170,199,.3)', 7.5, 'right');
+    }
+    F.label(ctx, 'dB', left - 8, specTop - 10, 'rgba(151,170,199,.22)', 7, 'right');
+
+    // current f
+    const fx = xOfF(state.f);
+    F.line(ctx, fx, specTop, fx, specBottom, 'rgba(251,191,36,.4)', 1, [3, 4]);
+    F.label(ctx, `f = ${state.f.toFixed(2)}`, fx + 5, specBottom - 8, 'rgba(251,191,36,.75)', 8, fx > right - 70 ? 'right' : 'left');
+
+    F.label(ctx, 'DFT 格点', right - 4, specTop + 8, 'rgba(251,191,36,.55)', 8, 'right');
+    F.label(ctx, '连续 DTFT', right - 4, specTop + 20, 'rgba(125,211,252,.55)', 8, 'right');
+
+    // legend dots
+    F.dot(ctx, right - 76, specTop + 8, 2, 'rgba(251,191,36,.9)');
+    F.dot(ctx, right - 76, specTop + 20, 2, 'rgba(125,211,252,.9)');
+  }
+
+  update();
+  cv.onResize = draw;
+})();
+
+</script>
+<script>
+/* 09: draw a waveform, analyze it, hear a band-limited reconstruction. */
+(() => {
+  'use strict';
+  const F = window.FX;
+  const { TAU, clamp, colors } = F;
+  const waveCv = F.fitCanvas('audioWave');
+  const specCv = F.fitCanvas('audioSpectrum');
+  if (!waveCv || !specCv) return;
+
+  const $ = id => document.getElementById(id);
+  const playBtn = $('audioPlay');
+  const nIn = $('audioN'), nOut = $('audioNOut');
+  const statusEl = $('audioStatus'), subEl = $('audioSub');
+  const drawState = $('audioDrawState');
+  const overlay = $('drawOverlay');
+  const presetRoot = $('audioPresets');
+  const volIn = $('audioVol');
+  if (!nIn || !waveCv) return;
+
+  const M = 256;
+  const MAXH = 24;
+  const BASE = 440;
+  const state = {
+    samples: new Float32Array(M),
+    coefA: new Float64Array(MAXH + 1),
+    coefB: new Float64Array(MAXH + 1),
+    amp: new Float64Array(MAXH + 1),
+    nHarm: 10,
+    voice: 'triangle',
+    voiceName: '三角波',
+    custom: false,
+    drawing: false,
+    lastIdx: null
+  };
+
+  /* ── waveform presets ── */
+  const VOICES = {
+    triangle: {
+      name: '三角波', fn: t => 2 / Math.PI * Math.asin(Math.sin(TAU * t))
+    },
+    square: {
+      name: '方波', fn: t => Math.sign(Math.sin(TAU * t)) * .9 || .9
+    },
+    saw: {
+      name: '锯齿波', fn: t => 2 * (t - Math.floor(t + .5))
+    },
+    organ: {
+      name: '管风琴', fn: t => .62 * Math.sin(TAU * t) + .42 * Math.sin(TAU * 2 * t) + .28 * Math.sin(TAU * 3 * t) + .2 * Math.sin(TAU * 4 * t) + .12 * Math.sin(TAU * 6 * t)
+    },
+    bell: {
+      name: '钟声', fn: t => .55 * Math.sin(TAU * t) + .32 * Math.sin(TAU * 2 * t + .8) + .42 * Math.sin(TAU * 3 * t + 1.9) + .18 * Math.sin(TAU * 4 * t + .2) + .26 * Math.sin(TAU * 5 * t + 2.6) + .14 * Math.sin(TAU * 7 * t + 1.1) + .1 * Math.sin(TAU * 11 * t + .5)
+    },
+    clear: { name: '空白', fn: () => 0 }
+  };
+
+  /* ── audio engine ── */
+  let ac = null, master = null, comp = null, osc = null, voiceGain = null;
+  let playing = false;
+  let volume = .22;
+  let audioUnavailable = false;
+
+  function initAudio() {
+    if (ac || audioUnavailable) return !!ac;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) throw new Error('unsupported');
+      ac = new AC();
+      master = ac.createGain();
+      master.gain.value = volume;
+      comp = ac.createDynamicsCompressor();
+      comp.threshold.value = -18;
+      comp.knee.value = 10;
+      comp.ratio.value = 4;
+      comp.attack.value = .003;
+      comp.release.value = .25;
+      master.connect(comp);
+      comp.connect(ac.destination);
+      return true;
+    } catch (err) {
+      audioUnavailable = true;
+      if (statusEl) statusEl.textContent = '此浏览器不支持声音';
+      if (playBtn) playBtn.disabled = true;
+      return false;
+    }
+  }
+
+  function makePeriodicWave() {
+    if (!ac) return null;
+    const len = Math.max(2, state.nHarm + 1);
+    const real = new Float32Array(len);
+    const imag = new Float32Array(len);
+    let energy = 0;
+    for (let k = 1; k <= state.nHarm && k < len; k++) {
+      real[k] = state.coefA[k];
+      imag[k] = state.coefB[k];
+      energy += Math.abs(state.coefA[k]) + Math.abs(state.coefB[k]);
+    }
+    if (energy < 1e-8) imag[1] = 1e-7;
+    try {
+      return ac.createPeriodicWave(real, imag, { disableNormalization: false });
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function applyWave() {
+    if (!playing || !osc) return;
+    const w = makePeriodicWave();
+    if (w) {
+      try { osc.setPeriodicWave(w); } catch (err) { /* ignore */ }
+    }
+  }
+
+  function startAudio() {
+    if (!initAudio()) return;
+    if (ac.state === 'suspended') ac.resume();
+    if (voiceGain) {
+      try { voiceGain.disconnect(); } catch (err) { /* ignore */ }
+    }
+    voiceGain = ac.createGain();
+    voiceGain.gain.value = 0;
+    voiceGain.connect(master);
+    osc = ac.createOscillator();
+    osc.frequency.value = BASE;
+    const w = makePeriodicWave();
+    if (w) osc.setPeriodicWave(w);
+    osc.connect(voiceGain);
+    const now = ac.currentTime;
+    voiceGain.gain.setValueAtTime(0, now);
+    voiceGain.gain.linearRampToValueAtTime(1, now + .05);
+    master.gain.setTargetAtTime(volume, now, .02);
+    osc.start();
+    playing = true;
+    setPlayUI();
+  }
+
+  function stopAudio() {
+    if (!playing) return;
+    playing = false;
+    setPlayUI();
+    if (!ac || !osc) return;
+    const o = osc;
+    osc = null;
+    const now = ac.currentTime;
+    if (voiceGain) {
+      const g = voiceGain;
+      g.gain.cancelScheduledValues(now);
+      g.gain.setValueAtTime(Math.max(g.gain.value, .0001), now);
+      g.gain.linearRampToValueAtTime(0, now + .06);
+      setTimeout(() => { try { o.stop(); } catch (err) { /* ignore */ } try { g.disconnect(); } catch (err) { /* ignore */ } }, 90);
+    } else {
+      try { o.stop(); } catch (err) { /* ignore */ }
+    }
+  }
+
+  function setPlayUI() {
+    if (!playBtn) return;
+    playBtn.classList.toggle('playing', playing);
+    playBtn.setAttribute('aria-pressed', String(playing));
+    if (statusEl) statusEl.textContent = playing ? '正在播放' : (audioUnavailable ? '无法播放' : '准备发声');
+    updateSub();
+  }
+
+  function updateSub() {
+    if (!subEl) return;
+    subEl.textContent = `A4 · ${BASE} Hz · ${state.custom ? '手绘音色' : state.voiceName}`;
+  }
+
+  if (playBtn) {
+    playBtn.addEventListener('click', () => {
+      if (playing) stopAudio();
+      else startAudio();
+    });
+  }
+
+  if (volIn) {
+    F.bindRange('audioVol', v => {
+      volume = v / 100 * .55;
+      if (master && ac) master.gain.setTargetAtTime(volume, ac.currentTime, .03);
+    });
+  }
+
+  /* ── analysis ── */
+  function analyze() {
+    const re = new Float64Array(M);
+    const im = new Float64Array(M);
+    for (let i = 0; i < M; i++) re[i] = state.samples[i];
+    F.fft(re, im, false);
+    let maxAmp = 1e-9;
+    for (let k = 1; k <= MAXH; k++) {
+      const a = 2 * re[k] / M;
+      const b = -2 * im[k] / M;
+      state.coefA[k] = a;
+      state.coefB[k] = b;
+      state.amp[k] = Math.hypot(a, b);
+      maxAmp = Math.max(maxAmp, state.amp[k]);
+    }
+    for (let k = 1; k <= MAXH; k++) state.amp[k] /= maxAmp;
+  }
+
+  function synthAt(t, n) {
+    let v = 0;
+    for (let k = 1; k <= n && k <= MAXH; k++) {
+      v += state.coefA[k] * Math.cos(TAU * k * t) + state.coefB[k] * Math.sin(TAU * k * t);
+    }
+    return v;
+  }
+
+  function refresh(redraw = true) {
+    analyze();
+    updateUI();
+    if (redraw) drawAll();
+    applyWave();
+  }
+
+  function updateUI() {
+    if (nOut) nOut.textContent = state.nHarm;
+    if (drawState) {
+      drawState.textContent = state.custom ? '手绘 · 实时分析' : `预置 · ${state.voiceName}`;
+    }
+    updateSub();
+  }
+
+  function loadVoice(key, { silent = false } = {}) {
+    const v = VOICES[key] || VOICES.triangle;
+    state.voice = key;
+    state.voiceName = v.name;
+    state.custom = false;
+    for (let i = 0; i < M; i++) state.samples[i] = v.fn(i / M);
+    if (overlay) {
+      overlay.classList.toggle('hide', key !== 'clear');
+      overlay.innerHTML = key === 'clear'
+        ? '<span>✎</span> 在这里按住拖动，画一个周期'
+        : '<span>✎</span> 也可以直接在上面画';
+    }
+    if (key === 'clear') {
+      state.samples.fill(0);
+      if (drawState) drawState.textContent = '空白 · 来画一个';
+    }
+    analyze();
+    updateUI();
+    drawAll();
+    applyWave();
+    if (!silent) {
+      const root = $('audioPresets');
+      if (root) root.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.voice === key));
+    }
+  }
+
+  if (presetRoot) {
+    presetRoot.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn || !btn.dataset.voice) return;
+      presetRoot.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      loadVoice(btn.dataset.voice);
+    });
+  }
+
+  F.bindRange('audioN', v => {
+    state.nHarm = Math.round(v);
+    if (nOut) nOut.textContent = state.nHarm;
+    drawAll();
+    applyWave();
+  });
+
+  /* ── drawing ── */
+  const plot = () => ({ left: 28, right: waveCv.w - 16, top: 22, bottom: waveCv.h - 30 });
+  function valueFromY(y) {
+    const p = plot();
+    return clamp(1 - (y - p.top) / (p.bottom - p.top) * 2, -1, 1);
+  }
+  function indexFromX(x) {
+    const p = plot();
+    return clamp(Math.round((x - p.left) / (p.right - p.left) * (M - 1)), 0, M - 1);
+  }
+
+  if (waveCv.canvas) {
+    waveCv.canvas.addEventListener('pointerdown', e => {
+      if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+      e.preventDefault();
+      const rect = waveCv.canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left, y = e.clientY - rect.top;
+      if (x < plot().left - 12 || x > plot().right + 12) return;
+      if (!state.custom) {
+        state.samples.fill(0);
+        state.custom = true;
+        state.voiceName = '手绘';
+        if (presetRoot) presetRoot.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+      }
+      state.drawing = true;
+      state.lastIdx = null;
+      if (overlay) overlay.classList.add('hide');
+      waveCv.canvas.setPointerCapture(e.pointerId);
+      paintAt(x, y);
+    });
+
+    waveCv.canvas.addEventListener('pointermove', e => {
+      if (!state.drawing) return;
+      const rect = waveCv.canvas.getBoundingClientRect();
+      paintAt(e.clientX - rect.left, e.clientY - rect.top);
+    });
+
+    const finish = e => {
+      if (!state.drawing) return;
+      state.drawing = false;
+      state.lastIdx = null;
+      if (e && e.pointerId !== undefined) {
+        try { waveCv.canvas.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      }
+      refresh(true);
+    };
+    waveCv.canvas.addEventListener('pointerup', finish);
+    waveCv.canvas.addEventListener('pointercancel', finish);
+  }
+
+  function paintAt(x, y) {
+    const idx = indexFromX(x);
+    const val = valueFromY(y);
+    if (state.lastIdx === null) {
+      state.samples[idx] = val;
+    } else {
+      const a = state.lastIdx, b = idx;
+      const lo = Math.min(a, b), hi = Math.max(a, b);
+      if (hi - lo > 1) {
+        for (let i = lo; i <= hi; i++) {
+          const t = (i - a) / (b - a || 1);
+          state.samples[i] = state.samples[a] * (1 - t) + val * t;
+        }
+      } else {
+        state.samples[idx] = val;
+      }
+    }
+    state.lastIdx = idx;
+    state.samples[idx] = val;
+    analyze();
+    updateUI();
+    drawAll();
+  }
+
+  /* ── rendering ── */
+  function drawAll() {
+    drawWave();
+    drawSpectrum();
+  }
+
+  function drawWave() {
+    const { ctx, w, h } = waveCv;
+    if (!w || !h) return;
+    F.clear(ctx, w, h);
+    const left = 28, right = w - 16, top = 22, bottom = h - 30;
+    const mid = (top + bottom) / 2;
+    const amp = (bottom - top) / 2 / 1.28;
+    const yOf = v => mid - v * amp;
+    const xOf = u => left + u * (right - left);
+
+    F.grid(ctx, left, top, right - left, bottom - top, (right - left) / 8, (bottom - top) / 4);
+    F.line(ctx, left, mid, right, mid, 'rgba(151,170,199,.2)', 1);
+    F.line(ctx, xOf(0), top, xOf(0), bottom, 'rgba(151,170,199,.1)', 1);
+    F.label(ctx, '+1', left - 6, yOf(1), 'rgba(151,170,199,.3)', 7.5, 'right');
+    F.label(ctx, '0', left - 6, mid, 'rgba(151,170,199,.3)', 7.5, 'right');
+    F.label(ctx, '−1', left - 6, yOf(-1), 'rgba(151,170,199,.3)', 7.5, 'right');
+    F.label(ctx, '一个周期 = 1 / 440 s', left, top - 11, 'rgba(151,170,199,.35)', 8, 'left');
+
+    // raw samples (what you drew)
+    const rawPts = [];
+    for (let i = 0; i < M; i++) rawPts.push([xOf(i / (M - 1)), yOf(state.samples[i])]);
+    F.polyline(ctx, rawPts, 'rgba(251,191,36,.6)', 1.4);
+
+    // band-limited reconstruction
+    const synthPts = [];
+    const N = state.nHarm;
+    const steps = 480;
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      synthPts.push([xOf(u), yOf(synthAt(u, N))]);
+    }
+    const fill = ctx.createLinearGradient(0, top, 0, bottom);
+    fill.addColorStop(0, 'rgba(94,234,212,.1)');
+    fill.addColorStop(.5, 'rgba(94,234,212,.015)');
+    fill.addColorStop(1, 'rgba(94,234,212,.08)');
+    F.fillArea(ctx, synthPts, mid, fill);
+    F.withGlow(ctx, 'rgba(94,234,212,.25)', 6, () => F.polyline(ctx, synthPts, 'rgba(94,234,212,.95)', 1.6));
+
+    const lx = right - 4;
+    F.line(ctx, lx - 116, top + 4, lx - 104, top + 4, 'rgba(251,191,36,.7)', 1.4);
+    F.label(ctx, '你画的', lx - 100, top + 4, 'rgba(251,191,36,.65)', 8, 'left');
+    F.line(ctx, lx - 116, top + 18, lx - 104, top + 18, 'rgba(94,234,212,.85)', 1.6);
+    F.label(ctx, `重建 · ${N} 次谐波`, lx - 100, top + 18, 'rgba(94,234,212,.7)', 8, 'left');
+    F.label(ctx, '拖动绘制 →', right - 4, bottom + 13, 'rgba(151,170,199,.35)', 8, 'right');
+  }
+
+  function drawSpectrum() {
+    const { ctx, w, h } = specCv;
+    if (!w || !h) return;
+    F.clear(ctx, w, h);
+    const left = 34, right = w - 16, top = 12, bottom = h - 24;
+    const base = bottom;
+    const usableH = (bottom - top) * .82;
+    const slot = (right - left) / MAXH;
+    const barW = Math.max(2, slot * .58);
+
+    F.line(ctx, left, base, right, base, 'rgba(151,170,199,.18)', 1);
+    F.label(ctx, '谐波幅度', left - 8, top + 4, 'rgba(151,170,199,.35)', 7.5, 'right');
+    F.label(ctx, 'n = 1 … 24', right, top + 1, 'rgba(151,170,199,.28)', 7.5, 'right');
+
+    for (let k = 1; k <= MAXH; k++) {
+      const x = left + (k - .5) * slot;
+      const amp = state.amp[k];
+      const bh = amp * usableH;
+      const on = k <= state.nHarm;
+      if (bh > .5) {
+        const g = ctx.createLinearGradient(0, base - bh, 0, base);
+        if (on) {
+          g.addColorStop(0, 'rgba(251,191,36,.95)');
+          g.addColorStop(1, 'rgba(94,234,212,.25)');
+        } else {
+          g.addColorStop(0, 'rgba(151,170,199,.3)');
+          g.addColorStop(1, 'rgba(151,170,199,.06)');
+        }
+        ctx.fillStyle = g;
+        F.roundRectPath(ctx, x - barW / 2, base - bh, barW, bh, 1.5);
+        ctx.fill();
+      }
+      if (on && k === state.nHarm) {
+        F.line(ctx, x + barW / 2 + 2, top, x + barW / 2 + 2, base, 'rgba(251,191,36,.35)', 1, [2, 3]);
+      }
+      if (k === 1 || k % 4 === 0) {
+        F.label(ctx, String(k), x, bottom + 11, on ? 'rgba(151,170,199,.5)' : 'rgba(151,170,199,.25)', 7.5, 'center');
+      }
+    }
+  }
+
+  /* ── init ── */
+  volume = volIn ? parseFloat(volIn.value) / 100 * .55 : .12;
+  loadVoice('triangle', { silent: true });
+  const root = $('audioPresets');
+  if (root) root.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.voice === 'triangle'));
+  analyze();
+  updateUI();
+  drawAll();
+  waveCv.onResize = drawAll;
+  specCv.onResize = drawAll;
+})();
+
+</script>
+<script>
+/* Site UI: reveal, progress, navigation, mobile menu. */
+(() => {
+  'use strict';
+  document.documentElement.classList.add('js');
+
+  /* revealed on scroll */
+  const revealEls = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(entries => {
+      for (const e of entries) {
+        if (e.isIntersecting) {
+          e.target.classList.add('in');
+          io.unobserve(e.target);
+        }
+      }
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.06 });
+    revealEls.forEach((el, i) => {
+      el.style.transitionDelay = `${Math.min(i % 4, 3) * 40}ms`;
+      io.observe(el);
+    });
+  } else {
+    revealEls.forEach(el => el.classList.add('in'));
+  }
+
+  /* nav + progress */
+  const nav = document.getElementById('topnav');
+  const bar = document.getElementById('progressBar');
+  const links = Array.from(document.querySelectorAll('.nav-links a'));
+  const sections = Array.from(document.querySelectorAll('section[id]'));
+  let ticking = false;
+
+  function onScroll() {
+    ticking = false;
+    const y = window.scrollY;
+    if (nav) nav.classList.toggle('scrolled', y > 8);
+    if (bar) {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const p = max > 0 ? Math.min(1, Math.max(0, y / max)) : 0;
+      bar.style.width = (p * 100).toFixed(2) + '%';
+    }
+    let current = null;
+    const marker = 120;
+    for (const s of sections) {
+      if (s.getBoundingClientRect().top <= marker) current = s;
+    }
+    if (current && current.dataset.nav) {
+      for (const a of links) {
+        const href = a.getAttribute('href');
+        const active = href === '#' + current.id;
+        a.classList.toggle('active', active);
+        if (active) a.setAttribute('aria-current', 'location');
+        else a.removeAttribute('aria-current');
+      }
+    } else {
+      for (const a of links) {
+        a.classList.remove('active');
+        a.removeAttribute('aria-current');
+      }
+    }
+  }
+
+  window.addEventListener('scroll', () => {
+    if (!ticking) {
+      ticking = true;
+      requestAnimationFrame(onScroll);
+    }
+  }, { passive: true });
+  window.addEventListener('resize', onScroll, { passive: true });
+  onScroll();
+
+  /* mobile menu */
+  const menuBtn = document.getElementById('menuBtn');
+  const navLinks = document.getElementById('navLinks');
+  if (menuBtn && navLinks) {
+    const close = () => {
+      navLinks.classList.remove('open');
+      menuBtn.setAttribute('aria-expanded', 'false');
+      menuBtn.setAttribute('aria-label', '打开章节菜单');
+    };
+    menuBtn.addEventListener('click', () => {
+      const open = !navLinks.classList.contains('open');
+      navLinks.classList.toggle('open', open);
+      menuBtn.setAttribute('aria-expanded', String(open));
+      menuBtn.setAttribute('aria-label', open ? '关闭章节菜单' : '打开章节菜单');
+    });
+    navLinks.addEventListener('click', e => {
+      if (e.target.closest('a')) close();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') close();
+    });
+    document.addEventListener('pointerdown', e => {
+      if (!navLinks.classList.contains('open')) return;
+      if (!navLinks.contains(e.target) && !menuBtn.contains(e.target)) close();
+    });
+  }
+
+  /* range fills that did not get bound individually */
+  document.querySelectorAll('input[type=range]').forEach(input => {
+    const fill = () => {
+      const min = parseFloat(input.min) || 0;
+      const max = parseFloat(input.max) || 100;
+      const pct = ((parseFloat(input.value) - min) / (max - min || 1)) * 100;
+      input.style.setProperty('--pct', pct + '%');
+    };
+    input.addEventListener('input', fill);
+    fill();
+  });
+})();
+
+</script>
+</body>
+</html>

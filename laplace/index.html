@@ -1,0 +1,2222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='9' fill='%2338d9f5'/%3E%3C/svg%3E">
+<title>拉普拉斯变换 · 本质可视化</title>
+<style>
+  :root{
+    --bg:#070a10;
+    --bg2:#0a1018;
+    --panel:#0d141f;
+    --panel2:#101b28;
+    --line:#1b2838;
+    --line2:#24374a;
+    --text:#e6edf5;
+    --muted:#93a7bb;
+    --dim:#5d7389;
+    --amber:#f5b544;
+    --cyan:#38d9f5;
+    --violet:#a78bfa;
+    --green:#3ddc97;
+    --red:#fb7185;
+    --blue:#60a5fa;
+    --mono:"JetBrains Mono","Cascadia Code",Consolas,"Courier New",monospace;
+    --serif:"Cambria Math","Latin Modern Math","Times New Roman",Georgia,serif;
+    --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 520px at 78% -8%, rgba(27,55,88,.55) 0%, rgba(7,10,16,0) 62%),
+      radial-gradient(800px 500px at 8% 30%, rgba(30,24,58,.28) 0%, rgba(7,10,16,0) 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    font-size:16px;
+    line-height:1.85;
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{background:rgba(56,217,245,.25)}
+  a{color:inherit;text-decoration:none}
+  canvas{display:block;width:100%;height:100%}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 26px}
+
+  /* ---------- 顶部进度与导航 ---------- */
+  #progress{position:fixed;top:0;left:0;height:2px;width:0;z-index:120;
+    background:linear-gradient(90deg,var(--cyan),var(--violet));box-shadow:0 0 12px rgba(56,217,245,.6)}
+  nav{
+    position:sticky;top:0;z-index:100;
+    background:rgba(7,10,16,.78);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid rgba(27,40,56,.75);
+  }
+  .nav-in{max-width:1220px;margin:0 auto;padding:0 22px;height:56px;display:flex;align-items:center;gap:22px}
+  .brand{display:flex;align-items:center;gap:10px;flex:none}
+  .brand-mark{width:9px;height:9px;border-radius:50%;background:var(--cyan);box-shadow:0 0 14px var(--cyan)}
+  .brand-t{font:700 12px var(--mono);letter-spacing:.16em;color:#cfe4f3}
+  .brand-t span{color:var(--dim);font-weight:400}
+  .nav-links{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;flex:1;justify-content:flex-end}
+  .nav-links::-webkit-scrollbar{display:none}
+  .nav-links a{
+    font:11px var(--mono);color:var(--dim);letter-spacing:.06em;white-space:nowrap;
+    padding:6px 9px;border-radius:7px;transition:color .18s,background .18s;
+  }
+  .nav-links a:hover{color:#cfe4f3;background:rgba(56,217,245,.06)}
+  .nav-links a.on{color:var(--cyan);background:rgba(56,217,245,.09)}
+
+  /* ---------- 首屏 ---------- */
+  .hero{padding:96px 0 40px;min-height:88vh;display:flex;align-items:center;position:relative;overflow:hidden}
+  .hero-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:52px;align-items:center;width:100%}
+  .eyebrow{font:11px var(--mono);letter-spacing:.24em;color:var(--cyan);text-transform:uppercase;display:flex;align-items:center;gap:12px}
+  .eyebrow::before{content:"";display:block;width:26px;height:1px;background:var(--cyan);opacity:.7}
+  h1{
+    font-size:clamp(48px,7.4vw,86px);line-height:1.02;letter-spacing:-3.5px;
+    font-weight:800;margin:22px 0 18px;color:#f2f7fc;
+  }
+  h1 .grad{background:linear-gradient(100deg,#38d9f5 10%,#8ad4ff 45%,#a78bfa 92%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero-sub{font-size:clamp(17px,2vw,21px);color:#c9d9e7;font-weight:600;margin:0 0 14px;letter-spacing:.2px}
+  .hero-p{color:var(--muted);font-size:15.5px;max-width:530px;margin:0 0 26px}
+  .hero-p b{color:#dce9f5;font-weight:600}
+  .hero-facts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:30px}
+  .fact{font:11px var(--mono);color:#a9bfd2;border:1px solid var(--line2);border-radius:999px;padding:6px 11px;background:rgba(13,20,31,.7)}
+  .fact i{color:var(--cyan);font-style:normal;margin-right:6px}
+  .hero-cta{display:flex;gap:12px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:8px;font:600 13px var(--sans);letter-spacing:.02em;
+    padding:11px 20px;border-radius:10px;cursor:pointer;border:1px solid transparent;transition:transform .15s,box-shadow .15s,background .15s}
+  .btn:hover{transform:translateY(-1px)}
+  .btn-p{background:var(--cyan);color:#04141b;box-shadow:0 6px 24px rgba(56,217,245,.22)}
+  .btn-g{border-color:var(--line2);color:#c7d9e8;background:rgba(13,20,31,.6)}
+  .hero-visual{position:relative}
+  .hero-plate{
+    position:relative;border:1px solid var(--line2);border-radius:18px;overflow:hidden;
+    background:linear-gradient(160deg,#0d1826 0%,#0a1119 65%);
+    box-shadow:0 30px 80px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.04);
+  }
+  .hero-cv{height:300px}
+  .hero-cap{padding:10px 14px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;
+    font:10.5px var(--mono);color:var(--dim)}
+  .hero-cap b{color:var(--cyan);font-weight:500}
+
+  /* ---------- 章节通用 ---------- */
+  .section{padding:92px 0 6px;position:relative;scroll-margin-top:70px}
+  .sec-head{margin-bottom:26px}
+  .sec-top{display:flex;align-items:baseline;gap:14px;margin-bottom:8px}
+  .sec-no{font:700 12px var(--mono);color:var(--cyan);letter-spacing:.18em}
+  .sec-line{flex:1;height:1px;background:linear-gradient(90deg,var(--line2),transparent)}
+  h2{font-size:clamp(28px,3.6vw,38px);line-height:1.25;letter-spacing:-1px;margin:6px 0 12px;font-weight:800;color:#f0f6fc}
+  h2 em{font-style:normal;color:var(--amber)}
+  h3{font-size:18px;letter-spacing:-.2px;margin:0 0 8px;font-weight:700;color:#e8f1fa}
+  .lead{color:var(--muted);font-size:15.5px;max-width:790px;margin:0}
+  .lead b{color:#d9e7f4;font-weight:600}
+  p{margin:0 0 14px}
+  .m{font-family:var(--serif);font-size:1.06em;letter-spacing:.2px;white-space:nowrap}
+  .m i{font-style:italic}
+  .fx{
+    font-family:var(--serif);font-size:clamp(18px,2.4vw,23px);color:#eaf4fd;
+    display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:2px;
+    padding:20px 14px;margin:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+    background:linear-gradient(90deg,transparent,rgba(56,217,245,.045),transparent);
+    overflow-x:auto;
+  }
+  .fx .bigint{font-size:1.55em;line-height:.9;vertical-align:-3px;font-family:var(--serif)}
+  .lims{display:inline-flex;flex-direction:column;font-size:11px;line-height:1.08;vertical-align:middle;margin:0 4px 0 -2px;font-family:var(--serif)}
+  .hl-a{color:var(--amber)}
+  .hl-c{color:var(--cyan)}
+  .hl-v{color:var(--violet)}
+  .hl-g{color:var(--green)}
+  .hl-r{color:var(--red)}
+
+  /* ---------- 实验面板 ---------- */
+  .lab{
+    background:linear-gradient(180deg,#0d1724 0%,#0a1119 100%);
+    border:1px solid var(--line2);border-radius:18px;overflow:hidden;
+    box-shadow:0 24px 60px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.035);
+    margin:18px 0 6px;
+  }
+  .lab-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+    padding:14px 18px;border-bottom:1px solid var(--line);background:rgba(16,27,40,.45)}
+  .lab-title{display:flex;align-items:center;gap:10px;font:600 13px var(--sans);color:#dce9f5}
+  .lab-title .dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+  .lab-title small{font:10px var(--mono);color:var(--dim);letter-spacing:.1em;font-weight:400}
+  .lab-body{padding:16px 18px 18px}
+  .lab-foot{padding:10px 18px;border-top:1px solid var(--line);font:11px var(--mono);color:var(--dim);line-height:1.75}
+  .lab-foot b{color:var(--muted);font-weight:500}
+
+  .ctl{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;margin-bottom:14px}
+  .ctl-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .ctl-lab{font:10px var(--mono);color:var(--dim);letter-spacing:.14em;text-transform:uppercase}
+  .chip{
+    font:11.5px var(--mono);color:#9fb4c8;background:#0b141f;border:1px solid var(--line2);
+    padding:6px 11px;border-radius:999px;cursor:pointer;transition:all .16s;white-space:nowrap;
+  }
+  .chip:hover{border-color:#3a5a75;color:#d5e8f6}
+  .chip.on{background:var(--cyan);border-color:var(--cyan);color:#03141b;font-weight:700}
+  .slider{display:flex;align-items:center;gap:10px;flex:1;min-width:210px}
+  .slider label{font:11px var(--mono);color:var(--muted);white-space:nowrap;min-width:66px}
+  .slider input[type=range]{flex:1;min-width:90px;accent-color:var(--cyan);height:18px;cursor:pointer}
+  .slider .val{font:12px var(--mono);color:#d8e9f6;min-width:56px;text-align:right}
+
+  .probe-grid{display:grid;grid-template-columns:.95fr 1.18fr 1fr;gap:10px}
+  .probe-grid.two-pole{grid-template-columns:1fr 1.35fr}
+  .probe-grid.two-roc{grid-template-columns:1.2fr 1fr}
+  .split.pair-split{grid-template-columns:1.05fr .95fr}
+  .sub{background:#09111a;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .sub-h{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-bottom:1px solid rgba(27,40,56,.7);
+    font:10.5px var(--mono);color:#8fa7bc}
+  .sub-h .hint{color:var(--dim);font-size:9.5px}
+  .cv-box{position:relative;height:214px}
+  .cv-box.h260{height:260px}
+  .cv-box.h300{height:300px}
+  .cv-box.h240{height:240px}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font:10.5px var(--mono);color:var(--dim)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .legend i{width:14px;height:2px;display:block;border-radius:2px}
+  .legend i.dash{background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 7px)}
+
+  .stats{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:14px;padding-top:14px;border-top:1px dashed rgba(36,55,74,.8)}
+  .stat{min-width:96px}
+  .stat .k{font:9.5px var(--mono);color:var(--dim);letter-spacing:.1em;margin-bottom:2px}
+  .stat .v{font:13px var(--mono);color:#e3f1fb;white-space:nowrap}
+  .stat .v.sm{font-size:12px}
+  .badge{display:inline-block;font:11px var(--mono);padding:3px 10px;border-radius:999px;border:1px solid}
+  .badge.ok{color:var(--green);border-color:rgba(61,220,151,.45);background:rgba(61,220,151,.08)}
+  .badge.warn{color:var(--amber);border-color:rgba(245,181,68,.45);background:rgba(245,181,68,.08)}
+  .badge.bad{color:var(--red);border-color:rgba(251,113,133,.45);background:rgba(251,113,133,.08)}
+
+  .note{
+    display:flex;gap:12px;padding:13px 16px;margin:16px 0;border-radius:12px;
+    background:linear-gradient(90deg,rgba(56,217,245,.07),rgba(56,217,245,0) 70%);
+    border:1px solid rgba(56,217,245,.18);
+  }
+  .note .mark{flex:none;font:700 10px var(--mono);color:var(--cyan);letter-spacing:.1em;margin-top:3px}
+  .note p{margin:0;font-size:14px;color:#c4d6e5;line-height:1.8}
+  .note.amber{background:linear-gradient(90deg,rgba(245,181,68,.07),rgba(245,181,68,0) 70%);border-color:rgba(245,181,68,.2)}
+  .note.amber .mark{color:var(--amber)}
+  .note.violet{background:linear-gradient(90deg,rgba(167,139,250,.08),rgba(167,139,250,0) 70%);border-color:rgba(167,139,250,.22)}
+  .note.violet .mark{color:var(--violet)}
+
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+  .three{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .split{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;align-items:start}
+
+  /* ---------- 推导步骤 ---------- */
+  .steps{counter-reset:st;margin:18px 0}
+  .step{position:relative;padding:12px 0 12px 46px;border-bottom:1px dashed rgba(36,55,74,.65)}
+  .step:last-child{border-bottom:none}
+  .step::before{
+    counter-increment:st;content:counter(st,decimal-leading-zero);
+    position:absolute;left:0;top:14px;font:700 10px var(--mono);color:var(--cyan);
+    border:1px solid rgba(56,217,245,.3);border-radius:6px;padding:2px 6px;background:rgba(56,217,245,.06);
+  }
+  .step .t{font:600 12px var(--sans);color:#cfe2f0;margin-bottom:3px}
+  .step .m{font-size:16px;color:#eaf4fd}
+
+  /* ---------- 速查表 ---------- */
+  .pair-table{width:100%;border-collapse:collapse}
+  .pair-table th{font:10px var(--mono);color:var(--dim);letter-spacing:.1em;text-align:left;padding:0 8px 9px;border-bottom:1px solid var(--line)}
+  .pair-table td{padding:11px 8px;border-bottom:1px solid rgba(27,40,56,.65);cursor:pointer;font-size:13.5px;transition:background .15s}
+  .pair-table td .m{font-size:14.5px}
+  .pair-table tr:hover td{background:rgba(56,217,245,.035)}
+  .pair-table tr.on td{background:rgba(56,217,245,.075)}
+  .pair-table tr.on td:first-child{box-shadow:inset 2px 0 0 var(--cyan)}
+  .pole-tag{font:10px var(--mono);color:var(--dim);white-space:nowrap}
+  .pair-prev{display:grid;gap:10px}
+  .pair-info{font:11px var(--mono);color:var(--dim);padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#09111a;line-height:1.9}
+  .pair-info b{color:var(--cyan);font-weight:500}
+  .pair-info span{color:#c9dbe9}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:12px;margin-top:16px}
+  .prop{background:linear-gradient(160deg,#0e1926,#0b131d);border:1px solid var(--line);border-radius:14px;padding:14px 15px}
+  .prop .t{font:10px var(--mono);color:var(--cyan);letter-spacing:.12em;text-transform:uppercase}
+  .prop .m{display:block;margin:9px 0 7px;font-size:15.5px;color:#eaf4fd;white-space:normal}
+  .prop p{font-size:12px;color:var(--dim);line-height:1.7;margin:0}
+
+  /* ---------- 概率区 ---------- */
+  .pcard{background:linear-gradient(160deg,#0e1926,#0a121b);border:1px solid var(--line);border-radius:16px;padding:18px 18px 16px;margin-bottom:14px}
+  .pcard .tag{font:10px var(--mono);color:var(--violet);letter-spacing:.14em;margin-bottom:6px}
+  .pcard h3{font-size:17px;margin-bottom:6px}
+  .pcard p{font-size:13.5px;color:var(--muted);line-height:1.8}
+  .pcard .m{color:#e8f3fc}
+  .micro{font:10.5px var(--mono);color:var(--dim);line-height:1.8;margin-top:8px}
+
+  /* ---------- 总结 ---------- */
+  .takeaways{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:20px 0}
+  .tk{position:relative;padding:20px 18px;border-radius:16px;border:1px solid var(--line2);
+    background:linear-gradient(165deg,#0f1c2b,#0a121b);overflow:hidden}
+  .tk .n{position:absolute;right:12px;top:6px;font:800 50px var(--mono);color:rgba(56,217,245,.08)}
+  .tk h3{font-size:15px;margin-bottom:6px}
+  .tk p{font-size:12.5px;color:var(--muted);line-height:1.75;margin:0}
+  .traps{margin:16px 0;display:grid;gap:9px}
+  .trap{display:flex;gap:12px;padding:11px 14px;border:1px solid var(--line);border-radius:11px;background:rgba(13,20,31,.55)}
+  .trap .x{flex:none;font:700 10px var(--mono);color:var(--red);border:1px solid rgba(251,113,133,.35);border-radius:5px;
+    height:19px;display:flex;align-items:center;padding:0 5px;margin-top:2px;background:rgba(251,113,133,.06)}
+  .trap p{margin:0;font-size:13px;color:#b9ccdc;line-height:1.75}
+  .trap p b{color:#e6f1fa;font-weight:600}
+  .road{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .road span{font:10.5px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:5px 9px;background:#0a121b}
+  .road span i{color:var(--cyan);font-style:normal;margin-right:6px}
+
+  footer{margin-top:84px;border-top:1px solid var(--line);padding:26px 0 46px}
+  .foot{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;font:10.5px var(--mono);color:var(--dim);line-height:1.9}
+  .foot b{color:var(--muted);font-weight:500}
+
+  @media (max-width:980px){
+    .hero{padding:64px 0 24px;min-height:auto}
+    .hero-grid{grid-template-columns:1fr;gap:34px}
+    .hero-visual{max-width:520px}
+    .probe-grid{grid-template-columns:1fr}
+    .probe-grid.two-pole,.probe-grid.two-roc,.split.pair-split{grid-template-columns:1fr}
+    .cv-box{height:200px}
+    .two-col,.split{grid-template-columns:1fr}
+    .three,.takeaways{grid-template-columns:1fr}
+    .nav-in{gap:12px}
+    .brand-t span{display:none}
+    .nav-links{justify-content:flex-start}
+    .nav-links a{padding:6px 7px;font-size:10.5px}
+  }
+  @media (max-width:640px){
+    body{font-size:15px}
+    .wrap{padding:0 16px}
+    .lab-body{padding:12px}
+    .section{padding:70px 0 4px}
+    h1{letter-spacing:-2px}
+    .stats{gap:8px 16px}
+    .stat{min-width:80px}
+    .cv-box{height:190px}
+    .hero-cv{height:230px}
+    .pair-table td{padding:9px 6px}
+    .pair-table td .m{font-size:12.5px;white-space:normal}
+    .pair-table th:nth-child(3),.pair-table td:nth-child(3){display:none}
+  }
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto}
+    *{animation:none!important;transition:none!important}
+  }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<nav>
+  <div class="nav-in">
+    <div class="brand"><span class="brand-mark"></span><span class="brand-t">LAPLACE <span>/ 本质可视化</span></span></div>
+    <div class="nav-links" id="navLinks">
+      <a href="#s1" data-nav="s1">01 探针</a>
+      <a href="#s2" data-nav="s2">02 解剖 s</a>
+      <a href="#s3" data-nav="s3">03 极点</a>
+      <a href="#s4" data-nav="s4">04 微分方程</a>
+      <a href="#s5" data-nav="s5">05 收敛域</a>
+      <a href="#s6" data-nav="s6">06 速查</a>
+      <a href="#s7" data-nav="s7">07 概率论</a>
+      <a href="#s8" data-nav="s8">08 收束</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <div class="eyebrow">复变函数与积分变换 · 交互学习页</div>
+      <h1>拉普拉斯<br><span class="grad">变换</span></h1>
+      <p class="hero-sub">把微分方程，变成代数运算。</p>
+      <p class="hero-p">
+        这一页不背公式。我们从「<b>一根会旋转的探针扫过信号</b>」这个画面出发，
+        把 s 平面、极点、收敛域、传递函数串成一条线。每个图都能拖、能点、能改参数。
+      </p>
+      <div class="hero-facts">
+        <span class="fact"><i>◆</i>8 个交互实验</span>
+        <span class="fact"><i>◆</i>纯本地 · 无需联网</span>
+        <span class="fact"><i>◆</i>自动化专业视角</span>
+      </div>
+      <div class="hero-cta">
+        <a class="btn btn-p" href="#s1">开始探索 ↓</a>
+        <a class="btn btn-g" href="#s6">直接看速查表</a>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <div class="hero-plate">
+        <div class="hero-cv"><canvas id="heroCv"></canvas></div>
+        <div class="hero-cap"><span>复指数 <b>e<sup>st</sup></b> 的轨迹</span><span>实部改半径 · 虚部改转速</span></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ================= 01 ================= -->
+<section class="section" id="s1">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-top"><span class="sec-no">01 / 本质</span><span class="sec-line"></span></div>
+      <h2>「探针」扫过整条信号</h2>
+      <p class="lead">
+        拉普拉斯变换干的事，一句话：拿一根<b>可调衰减、可调转速</b>的复指数探针
+        <span class="m">e<sup>−<i>st</i></sup></span>，从头到尾扫过信号 <span class="m"><i>f</i>(<i>t</i>)</span>，
+        把每一刻的「重叠程度」积分累加起来。<b>积出来的复数，就是 <span class="m"><i>F</i>(<i>s</i>)</span>。</b>
+      </p>
+    </div>
+
+    <div class="fx">
+      <i>F</i>(<i>s</i>)&nbsp;=&nbsp;
+      <span class="bigint">∫</span><span class="lims"><span>∞</span><span>0</span></span>
+      <i>f</i>(<i>t</i>)&nbsp;·&nbsp;<i>e</i><sup>−<i>st</i></sup>&nbsp;<i>dt</i>
+      <span style="color:var(--dim);font-size:.72em;margin-left:18px">s = σ + jω</span>
+    </div>
+
+    <div class="two-col">
+      <div>
+        <h3>把公式读成四件事</h3>
+        <div class="steps">
+          <div class="step"><div class="t">f(t) — 被观察的信号</div><div class="m">工程里通常只取 <i>t</i> ≥ 0 的部分</div></div>
+          <div class="step"><div class="t">e<sup>−st</sup> — 探针</div><div class="m">= <i>e</i><sup>−σ<i>t</i></sup>(cos ω<i>t</i> − j sin ω<i>t</i>)</div></div>
+          <div class="step"><div class="t">积分 — 把每一刻的乘积累加</div><div class="m">得到复数 <i>F</i>(<i>s</i>) = 实部 + j 虚部</div></div>
+          <div class="step"><div class="t">收敛域 — 探针必须压得住信号</div><div class="m">否则积分发散，<i>F</i>(<i>s</i>) 无定义</div></div>
+        </div>
+      </div>
+      <div>
+        <div class="note">
+          <div class="mark">本质</div>
+          <p>
+            <span class="m"><i>F</i>(<i>s</i>)</span> 不是把信号变成「另一个数」，而是给出一张<b>成分表</b>：
+            在每个 <span class="m"><i>s</i></span> 上回答——「信号里，这个衰减速度 + 这个振荡频率的成分有多强、相位差多少」。
+            这和傅里叶变换是同一件事，只是探针多了一个「衰减」旋钮。
+          </p>
+        </div>
+        <div class="note amber">
+          <div class="mark">读图</div>
+          <p>
+            下面三张图从左到右：<b>选探针</b> → <b>看信号和探针如何相乘</b> → <b>看乘积的积分在复平面上画出什么轨迹</b>。
+            轨迹的终点就是 <span class="m"><i>F</i>(<i>s</i>)</span>。把 σ 调小，看轨迹如何「飞出去」——这就是发散。
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="lab">
+      <div class="lab-head">
+        <div class="lab-title"><span class="dot"></span>实验 01 · 探针实验 <small>PROBE SCANNER</small></div>
+        <div class="badge ok" id="probeStatus">收敛</div>
+      </div>
+      <div class="lab-body">
+        <div class="ctl">
+          <div class="ctl-group">
+            <span class="ctl-lab">信号</span>
+            <button class="chip on" data-sig="step">阶跃 u(t)</button>
+            <button class="chip" data-sig="decay">e<sup>−t</sup></button>
+            <button class="chip" data-sig="growth">e<sup>t</sup></button>
+            <button class="chip" data-sig="sine">sin 3t</button>
+            <button class="chip" data-sig="pulse">矩形脉冲</button>
+          </div>
+        </div>
+        <div class="ctl" style="margin-bottom:16px">
+          <div class="slider">
+            <label>σ 衰减旋钮</label>
+            <input type="range" id="probeSigma" min="-2" max="2" step="0.02" value="0.3">
+            <span class="val" id="probeSigmaV">0.30</span>
+          </div>
+          <div class="slider">
+            <label>ω 转速旋钮</label>
+            <input type="range" id="probeOmega" min="-6" max="6" step="0.1" value="2">
+            <span class="val" id="probeOmegaV">2.0</span>
+          </div>
+        </div>
+
+        <div class="probe-grid">
+          <div class="sub">
+            <div class="sub-h"><span>s 平面 · 选探针</span><span class="hint">拖动蓝点</span></div>
+            <div class="cv-box"><canvas id="probeS"></canvas></div>
+          </div>
+          <div class="sub">
+            <div class="sub-h"><span>时域 · 信号 × 探针</span><span class="hint">青色 = 被积函数实部</span></div>
+            <div class="cv-box"><canvas id="probeT"></canvas></div>
+          </div>
+          <div class="sub">
+            <div class="sub-h"><span>复平面 · 积分的轨迹</span><span class="hint">终点 = F(s)</span></div>
+            <div class="cv-box"><canvas id="probeW"></canvas></div>
+          </div>
+        </div>
+        <div class="legend">
+          <span style="color:var(--amber)"><i style="background:var(--amber)"></i>信号 f(t)</span>
+          <span style="color:var(--cyan)"><i class="dash"></i>探针实部 e<sup>−σt</sup>cos ωt</span>
+          <span style="color:#7de3c3"><i style="background:#7de3c3"></i>被积函数 f·探针</span>
+          <span style="color:var(--green)"><i style="background:var(--green)"></i>F(s) 终点</span>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="k">当前探针 s</div><div class="v" id="probeSVal">0.30 + 2.00j</div></div>
+          <div class="stat"><div class="k">F(s)</div><div class="v" id="probeFVal">—</div></div>
+          <div class="stat"><div class="k">|F(s)|</div><div class="v" id="probeMag">—</div></div>
+          <div class="stat"><div class="k">相位 ∠F</div><div class="v" id="probeAng">—</div></div>
+          <div class="stat" style="flex:1;min-width:220px"><div class="k">发生了什么</div><div class="v sm" id="probeNote" style="white-space:normal;line-height:1.7">—</div></div>
+        </div>
+      </div>
+      <div class="lab-foot">
+        <b>观察窗口 t ∈ [0, 20]</b>，梯形数值积分，步长 1/50 s。发散时轨迹会持续向外跑，画面外的部分已裁掉。
+        时域面板只画了被积函数的实部；虚部由探针的 sin 分量贡献，体现在右图的卷绕里。单边拉普拉斯默认 t&lt;0 时信号为零。
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 02 ================= -->
+<section class="section" id="s2">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-top"><span class="sec-no">02 / 解剖 s</span><span class="sec-line"></span></div>
+      <h2>实部管生死，虚部管节奏</h2>
+      <p class="lead">
+        <span class="m"><i>s</i> = σ + jω</span> 有两个自由度，所以探针不是一根「音叉」，而是一根<b>会变大变小的螺旋</b>。
+        把它拆开：<span class="m"><i>e</i><sup><i>st</i></sup> = <i>e</i><sup>σ<i>t</i></sup> · <i>e</i><sup>jω<i>t</i></sup></span>。
+      </p>
+    </div>
+
+    <div class="split">
+      <div>
+        <div class="lab" style="margin-top:0">
+          <div class="lab-head">
+            <div class="lab-title"><span class="dot"></span>实验 02 · 复指数螺旋 <small>e^(σ+jω)t</small></div>
+            <span class="badge ok" id="helixBadge">衰减</span>
+          </div>
+          <div class="lab-body">
+            <div class="cv-box" style="height:300px"><canvas id="helixCv"></canvas></div>
+            <div class="ctl" style="margin:14px 0 0">
+              <div class="slider">
+                <label>σ 实部</label>
+                <input type="range" id="helixSigma" min="-0.25" max="0.25" step="0.005" value="0.12">
+                <span class="val" id="helixSigmaV">0.120</span>
+              </div>
+              <div class="slider">
+                <label>ω 虚部</label>
+                <input type="range" id="helixOmega" min="0.4" max="6" step="0.05" value="2">
+                <span class="val" id="helixOmegaV">2.00</span>
+              </div>
+            </div>
+            <div class="ctl" style="margin:12px 0 0">
+              <button class="chip" data-helix="decay">σ &lt; 0 衰减</button>
+              <button class="chip on" data-helix="grow">σ &gt; 0 增长</button>
+              <button class="chip" data-helix="pure">σ = 0 等幅</button>
+            </div>
+            <div class="stats">
+              <div class="stat"><div class="k">旋转周期</div><div class="v" id="helixPeriod">3.14 s</div></div>
+              <div class="stat"><div class="k">每圈半径变化</div><div class="v" id="helixGrowth">×2.1</div></div>
+              <div class="stat"><div class="k">图像语言</div><div class="v sm" id="helixNote" style="white-space:normal">—</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <h3>三个区域，三种命运</h3>
+        <div class="cards" style="grid-template-columns:1fr;margin-top:10px">
+          <div class="prop">
+            <div class="t" style="color:var(--green)">σ &lt; 0 · 左半平面</div>
+            <div class="m">半径 <i>e</i><sup>σ<i>t</i></sup> 越转越小</div>
+            <p>衰减。信号最终归零，是最让人安心的区域。</p>
+          </div>
+          <div class="prop">
+            <div class="t" style="color:var(--amber)">σ = 0 · 虚轴</div>
+            <div class="m">半径恒为 1，等幅旋转</div>
+            <p>这正是傅里叶变换的地盘：只看「纯振荡」。所以虚轴是拉普拉斯与傅里叶的接头处。</p>
+          </div>
+          <div class="prop">
+            <div class="t" style="color:var(--red)">σ &gt; 0 · 右半平面</div>
+            <div class="m">半径 <i>e</i><sup>σ<i>t</i></sup> 越转越大</div>
+            <p>增长。它描述不稳定信号、发散响应，但在数学上依然合法——只要收敛域选对。</p>
+          </div>
+        </div>
+        <div class="note" style="margin-top:14px">
+          <div class="mark">看</div>
+          <p>
+            左图里竖直方向是时间 <span class="m"><i>t</i></span>，水平面是复平面。ω 决定<b>绕得多快</b>（周期 = 2π/ω），
+            σ 决定<b>绕的时候离轴多远</b>。σ = 0 时，螺旋变成等半径的弹簧（投影是一个圆）——那就是傅里叶探针。
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 03 ================= -->
+<section class="section" id="s3">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-top"><span class="sec-no">03 / 极点</span><span class="sec-line"></span></div>
+      <h2>分母的根，决定信号的<em>命运</em></h2>
+      <p class="lead">
+        有理的 <span class="m"><i>F</i>(<i>s</i>)</span> 做部分分式后，每一个分母根 <span class="m"><i>p</i></span>
+        都对应时域里的一根基函数 <span class="m"><i>e</i><sup><i>pt</i></sup></span>。
+        <b>极点在复平面上的位置，就是信号的行为说明书。</b>
+      </p>
+    </div>
+
+    <div class="fx" style="font-size:clamp(16px,2.1vw,20px)">
+      <span style="color:var(--violet)"><i>F</i>(<i>s</i>)</span>
+      <span style="color:var(--dim)">=</span>
+      <span><i>A</i><sub>1</sub>/(<i>s</i>−<i>p</i><sub>1</sub>)</span>
+      <span style="color:var(--dim)">+</span>
+      <span><i>A</i><sub>2</sub>/(<i>s</i>−<i>p</i><sub>2</sub>)</span>
+      <span style="color:var(--dim)">+ …</span>
+      <span style="color:var(--dim);margin:0 10px">⇄</span>
+      <span style="color:var(--amber)"><i>f</i>(<i>t</i>) = <i>A</i><sub>1</sub><i>e</i><sup><i>p</i><sub>1</sub><i>t</i></sup> + <i>A</i><sub>2</sub><i>e</i><sup><i>p</i><sub>2</sub><i>t</i></sup> + …</span>
+    </div>
+
+    <div class="lab">
+      <div class="lab-head">
+        <div class="lab-title"><span class="dot"></span>实验 03 · 极点实验室 <small>POLE LAB</small></div>
+        <span class="badge ok" id="poleStatus">稳定 · 衰减振荡</span>
+      </div>
+      <div class="lab-body">
+        <div class="ctl">
+          <div class="slider">
+            <label>σ 实部</label>
+            <input type="range" id="poleSigma" min="-1.5" max="1.5" step="0.02" value="-0.5">
+            <span class="val" id="poleSigmaV">−0.50</span>
+          </div>
+          <div class="slider">
+            <label>ω 虚部</label>
+            <input type="range" id="poleOmega" min="0" max="3" step="0.02" value="2.4">
+            <span class="val" id="poleOmegaV">2.40</span>
+          </div>
+        </div>
+        <div class="ctl">
+          <button class="chip on" data-pole="-0.5,2.4">稳定振荡</button>
+          <button class="chip" data-pole="0,2.4">纯振荡</button>
+          <button class="chip" data-pole="0.4,2.4">不稳定</button>
+          <button class="chip" data-pole="-0.8,0">重实极点</button>
+        </div>
+        <div class="probe-grid two-pole">
+          <div class="sub">
+            <div class="sub-h"><span>s 平面 · 极点位置</span><span class="hint">× 就是极点</span></div>
+            <div class="cv-box"><canvas id="polePlane"></canvas></div>
+          </div>
+          <div class="sub">
+            <div class="sub-h"><span>时域 · 冲激响应</span><span class="hint">h(t) 由极点决定</span></div>
+            <div class="cv-box"><canvas id="poleTime"></canvas></div>
+          </div>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="k">极点</div><div class="v" id="polePos">−0.50 ± 2.40j</div></div>
+          <div class="stat"><div class="k">响应形态</div><div class="v sm" id="poleForm">e<sup>−0.5t</sup> sin(2.4t)</div></div>
+          <div class="stat"><div class="k">收敛域</div><div class="v" id="poleRoc">Re(s) &gt; −0.50</div></div>
+          <div class="stat" style="flex:1;min-width:230px"><div class="k">诊断</div><div class="v sm" id="poleNote" style="white-space:normal;line-height:1.7">—</div></div>
+        </div>
+      </div>
+      <div class="lab-foot">
+        <b>模型：</b>H(s) = 1 / ((s−σ)² + ω²)，对应 h(t) = e<sup>σt</sup>·sin(ωt)/ω；ω→0 时退化为重极点 h(t) = t·e<sup>σt</sup>。
+        虚线是因果信号的收敛域边界 Re(s) = σ。
+      </div>
+    </div>
+
+    <div class="three" style="margin-top:16px">
+      <div class="prop">
+        <div class="t" style="color:var(--green)">左半平面</div>
+        <div class="m">Re(p) &lt; 0</div>
+        <p>响应最终衰减到 0 —— 稳定。极点越靠左，衰减越快。</p>
+      </div>
+      <div class="prop">
+        <div class="t" style="color:var(--amber)">虚轴</div>
+        <div class="m">Re(p) = 0</div>
+        <p>等幅振荡，临界稳定。工程上不算「渐近稳定」，因为振幅不会消失。</p>
+      </div>
+      <div class="prop">
+        <div class="t" style="color:var(--red)">右半平面</div>
+        <div class="m">Re(p) &gt; 0</div>
+        <p>指数增长，不稳定。控制系统里这是必须避免的极点位置。</p>
+      </div>
+    </div>
+
+    <div class="note violet">
+      <div class="mark">关键</div>
+      <p>
+        对因果系统：<b>全部极点都在左半平面 ⇔ 系统稳定</b>。此时整条虚轴都落在收敛域里，
+        令 <span class="m"><i>s</i> = jω</span> 就得到频率响应——这三个说法说的是同一件事。
+        反过来，只要有极点在右半平面，虚轴就不在收敛域内，傅里叶变换也不存在。
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 04 ================= -->
+<section class="section" id="s4">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-top"><span class="sec-no">04 / 微分方程</span><span class="sec-line"></span></div>
+      <h2>微分变乘法，方程变代数</h2>
+      <p class="lead">
+        这是工程师爱它的真正原因：<b>求导 → 乘 <span class="m"><i>s</i></span></b>。
+        微分方程被翻译成关于 <span class="m"><i>s</i></span> 的代数方程，解出来再反变换回时域。
+        控制里的传递函数，就是这条路的产物。
+      </p>
+    </div>
+
+    <div class="two-col">
+      <div>
+        <div class="fx" style="justify-content:flex-start;border-left:2px solid rgba(56,217,245,.4);padding-left:18px;background:none">
+          ℒ{<i>f</i>′(<i>t</i>)} = <i>sF</i>(<i>s</i>) − <i>f</i>(0<sup>−</sup>)
+        </div>
+        <p style="color:var(--muted);font-size:14.5px">
+          初始条件 <span class="m"><i>f</i>(0<sup>−</sup>)</span> 被自动打包进代数方程——不用先求通解再定常数，
+          这是它比「直接解微分方程」省事的地方。
+        </p>
+        <h3 style="margin-top:22px">RC 一阶电路：完整走一遍</h3>
+        <div class="steps">
+          <div class="step"><div class="t">列方程（τ = RC，零初始）</div><div class="m">τ·<i>y</i>′ + <i>y</i> = <i>u</i>(<i>t</i>)</div></div>
+          <div class="step"><div class="t">两边取拉普拉斯</div><div class="m">(τ<i>s</i> + 1)<i>Y</i>(<i>s</i>) = 1/<i>s</i></div></div>
+          <div class="step"><div class="t">解代数方程 + 部分分式</div><div class="m"><i>Y</i>(<i>s</i>) = 1/<i>s</i> − 1/(<i>s</i> + 1/τ)</div></div>
+          <div class="step"><div class="t">反变换</div><div class="m"><i>y</i>(<i>t</i>) = 1 − <i>e</i><sup>−<i>t</i>/τ</sup></div></div>
+        </div>
+      </div>
+      <div>
+        <div class="lab" style="margin-top:0">
+          <div class="lab-head">
+            <div class="lab-title"><span class="dot"></span>实验 04 · RC 响应 <small>τ = RC</small></div>
+            <span class="badge ok" id="rcModeBadge">阶跃响应</span>
+          </div>
+          <div class="lab-body">
+            <div class="ctl">
+              <button class="chip on" data-rc="step">阶跃输入</button>
+              <button class="chip" data-rc="sine">正弦输入（稳态）</button>
+            </div>
+            <div class="cv-box" style="height:236px"><canvas id="rcCv"></canvas></div>
+            <div class="slider" style="margin-top:12px">
+              <label>时间常数 τ</label>
+              <input type="range" id="rcTau" min="0.1" max="1.6" step="0.02" value="0.5">
+              <span class="val" id="rcTauV">0.50 s</span>
+            </div>
+            <div class="stats">
+              <div class="stat"><div class="k">极点</div><div class="v" id="rcPole">s = −2.00</div></div>
+              <div class="stat"><div class="k">63.2% 时刻</div><div class="v" id="rcTc">t = 0.50 s</div></div>
+              <div class="stat" style="flex:1;min-width:210px"><div class="k">自动控制视角</div><div class="v sm" id="rcNote" style="white-space:normal;line-height:1.7">—</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="note amber">
+          <div class="mark">连起来</div>
+          <p>
+            <span class="m"><i>H</i>(<i>s</i>) = <i>Y</i>(<i>s</i>)/<i>U</i>(<i>s</i>) = 1/(1+τ<i>s</i>)</span> 就是传递函数。
+            极点 <span class="m"><i>s</i> = −1/τ</span>：τ 越小，极点越靠左，响应越快。这就是「极点位置决定动态性能」的第一课。
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="note violet" style="margin-top:20px">
+      <div class="mark">更深一层</div>
+      <p>
+        为什么偏偏挑 <span class="m"><i>e</i><sup><i>st</i></sup></span> 当探针？因为复指数是线性时不变系统的
+        <b>特征函数</b>：输入 <span class="m"><i>e</i><sup><i>st</i></sup></span>，输出仍是同一个
+        <span class="m"><i>e</i><sup><i>st</i></sup></span>，只乘上一个复数
+        <span class="m"><i>H</i>(<i>s</i>)</span>。
+        拉普拉斯把任意信号拆成这些特征函数的叠加，系统的作用就变成了逐点相乘——这就是 s 域里一切都像代数的根本原因。
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 05 ================= -->
+<section class="section" id="s5">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-top"><span class="sec-no">05 / 收敛域</span><span class="sec-line"></span></div>
+      <h2>探针必须压得住信号</h2>
+      <p class="lead">
+        积分要收敛，<span class="m">|<i>f</i>(<i>t</i>)<i>e</i><sup>−σ<i>t</i></sup>|</span> 就得足够快地趋于 0。
+        也就是说：<b>σ 必须大于信号自身的增长速度</b>。所有让积分收敛的 <span class="m"><i>s</i></span> 组成收敛域 ROC。
+      </p>
+    </div>
+
+    <div class="lab">
+      <div class="lab-head">
+        <div class="lab-title"><span class="dot"></span>实验 05 · 收敛域地图 <small>REGION OF CONVERGENCE</small></div>
+        <span class="badge ok" id="rocBadge">虚轴在 ROC 内</span>
+      </div>
+      <div class="lab-body">
+        <div class="ctl">
+          <button class="chip on" data-roc="right">e<sup>−0.3t</sup>u(t)</button>
+          <button class="chip" data-roc="left">−e<sup>−0.3t</sup>u(−t)</button>
+          <button class="chip" data-roc="strip">e<sup>−2|t|</sup>（双边）</button>
+          <button class="chip" data-roc="grow">e<sup>0.8t</sup>u(t)</button>
+        </div>
+        <div class="probe-grid two-roc">
+          <div class="sub">
+            <div class="sub-h"><span>时域 · 信号长什么样</span><span class="hint">注意 t 的正负两侧</span></div>
+            <div class="cv-box"><canvas id="rocWave"></canvas></div>
+          </div>
+          <div class="sub">
+            <div class="sub-h"><span>s 平面 · 收敛域</span><span class="hint">绿色 = 积分收敛的区域</span></div>
+            <div class="cv-box"><canvas id="rocPlane"></canvas></div>
+          </div>
+        </div>
+        <div class="stats">
+          <div class="stat" style="min-width:180px"><div class="k">F(s)</div><div class="v" id="rocF">1/(s + 0.3)</div></div>
+          <div class="stat" style="min-width:170px"><div class="k">极点</div><div class="v" id="rocPoles">s = −0.3</div></div>
+          <div class="stat" style="min-width:190px"><div class="k">收敛域</div><div class="v" id="rocRegion">Re(s) &gt; −0.3</div></div>
+          <div class="stat" style="flex:1;min-width:240px"><div class="k">后果</div><div class="v sm" id="rocNote" style="white-space:normal;line-height:1.7">—</div></div>
+        </div>
+      </div>
+      <div class="lab-foot">
+        <b>注意：</b>本节为了讲清 ROC，混用了双边信号；你课上的单边拉普拉斯默认 t&lt;0 为零，ROC 通常是某个右半平面（δ(t) 这类有限时长信号可以更大，甚至整个平面），所以平时不强调。
+        但一到「稳定性、傅里叶存在性、双边信号」，ROC 就是主角。
+      </div>
+    </div>
+
+    <div class="two-col" style="margin-top:16px">
+      <div class="note">
+        <div class="mark">同一张 F(s)</div>
+        <p>
+          <span class="m">1/(<i>s</i>+0.3)</span> 这一个代数式，配 ROC「σ &gt; −0.3」是右边衰减信号，
+          配 ROC「σ &lt; −0.3」是左边信号——两者时域完全不同。所以严格说：
+          <b>F(s) + 收敛域，才算完整描述一个信号</b>。
+        </p>
+      </div>
+      <div class="note violet">
+        <div class="mark">虚轴的意义</div>
+        <p>
+          虚轴 <span class="m">σ = 0</span> 代表「不衰减的探针」，也就是傅里叶变换。
+          <b>虚轴在 ROC 内 ⇔ 傅里叶变换存在 ⇔ 频率响应能取到。</b>
+          最后那组增长信号里，极点跑到虚轴右边，虚轴被踢出 ROC，傅里叶就没了。
+        </p>
+      </div>
+    </div>
+
+    <p style="color:var(--dim);font-size:12.5px;margin-top:10px">
+      补充：极点永远不在收敛域内部——它恰好是 <span class="m"><i>F</i>(<i>s</i>)</span> 无定义的位置，是 ROC 的边界钉子。
+    </p>
+
+    <h3 style="margin-top:28px">顺手分清：三种变换的分工</h3>
+    <div class="three" style="margin-top:12px">
+      <div class="prop">
+        <div class="t">傅里叶变换</div>
+        <div class="m">s = jω，只看虚轴</div>
+        <p>输出频谱，回答「信号里有哪些频率」。经典定义要求绝对可积；稳定系统才有频率响应。</p>
+      </div>
+      <div class="prop">
+        <div class="t">拉普拉斯变换</div>
+        <div class="m">整张 s 平面（配 ROC）</div>
+        <p>多一个衰减旋钮，能处理增长信号，也能把初值问题变成代数问题。</p>
+      </div>
+      <div class="prop">
+        <div class="t">z 变换</div>
+        <div class="m">z = e<sup>sT</sup>，离散版</div>
+        <p>采样系统与数字控制里的对应物。学离散时间系统时，会再见到它。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 06 ================= -->
+<section class="section" id="s6">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-top"><span class="sec-no">06 / 速查</span><span class="sec-line"></span></div>
+      <h2>常见变换对：看分母，想极点</h2>
+      <p class="lead">
+        不用每次积分。记住两句话就够用：分母 <span class="m">(<i>s</i>−<i>p</i>)</span> 对应 <span class="m"><i>e</i><sup><i>pt</i></sup></span>；
+        分母 <span class="m">(<i>s</i>−<i>p</i>)²+ω²</span> 对应 <span class="m"><i>e</i><sup><i>pt</i></sup>sin ω<i>t</i></span> 型振荡。
+        <b>点表格任意一行，看它的波形和极点。</b>
+      </p>
+    </div>
+
+    <div class="lab">
+      <div class="lab-head"><div class="lab-title"><span class="dot"></span>实验 06 · 变换对浏览器 <small>PAIR EXPLORER</small></div></div>
+      <div class="lab-body">
+        <div class="split pair-split">
+          <div style="overflow-x:auto">
+            <table class="pair-table">
+              <thead><tr><th>时域 f(t)</th><th>s 域 F(s)</th><th>极点</th></tr></thead>
+              <tbody id="pairBody"></tbody>
+            </table>
+          </div>
+          <div class="pair-prev">
+            <div class="sub">
+              <div class="sub-h"><span>时域波形</span><span class="hint" id="pairHint">示例参数</span></div>
+              <div class="cv-box" style="height:150px"><canvas id="pairTime"></canvas></div>
+            </div>
+            <div class="sub">
+              <div class="sub-h"><span>极点与 ROC</span><span class="hint">× 极点</span></div>
+              <div class="cv-box" style="height:150px"><canvas id="pairPlane"></canvas></div>
+            </div>
+            <div class="pair-info" id="pairInfo">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h3 style="margin-top:30px">五条最常用的性质</h3>
+    <div class="cards">
+      <div class="prop"><div class="t">线性</div><div class="m">ℒ{a<i>f</i> + <i>g</i>} = a<i>F</i> + <i>G</i></div><p>叠加原理。拆复杂信号、拼简单结果。</p></div>
+      <div class="prop"><div class="t">微分</div><div class="m">ℒ{<i>f</i>′} = <i>sF</i>(<i>s</i>) − <i>f</i>(0<sup>−</sup>)</div><p>微分变乘法，初始条件自动进方程。整个方法的发动机。</p></div>
+      <div class="prop"><div class="t">s 域平移</div><div class="m">ℒ{<i>e</i><sup><i>at</i></sup><i>f</i>(<i>t</i>)} = <i>F</i>(<i>s</i>−a)</div><p>乘一个指数，等于把整张极点图向右平移 a。阻尼振荡就是这么来的。</p></div>
+      <div class="prop"><div class="t">时移</div><div class="m">ℒ{<i>f</i>(<i>t</i>−<i>t</i><sub>0</sub>)<i>u</i>(<i>t</i>−<i>t</i><sub>0</sub>)} = <i>e</i><sup>−<i>st</i><sub>0</sub></sup><i>F</i>(<i>s</i>)</div><p>延迟 t₀ 秒，s 域乘一个纯相位因子。信号没变形，只是晚到了。</p></div>
+      <div class="prop"><div class="t">卷积</div><div class="m">ℒ{<i>f</i> ∗ <i>g</i>} = <i>F</i>(<i>s</i>)·<i>G</i>(<i>s</i>)</div><p>时域卷积 = s 域相乘。系统输出 = 输入卷积冲激响应，于是 <i>Y</i> = <i>H</i>·<i>U</i>。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 07 ================= -->
+<section class="section" id="s7">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-top"><span class="sec-no">07 / 概率论彩蛋</span><span class="sec-line"></span></div>
+      <h2>概率论里的「拉普拉斯」</h2>
+      <p class="lead">
+        你在学概率论，会反复撞见这个名字。先把关系说清楚，避免混淆：
+        <b>拉普拉斯变换、拉普拉斯分布、棣莫弗–拉普拉斯定理、拉普拉斯平滑</b>，
+        都冠着同一个人（皮埃尔-西蒙·拉普拉斯）的名字，但数学上是不同工具。
+        不过，它们之间确实有一条真连接——矩母函数。
+      </p>
+    </div>
+
+    <div class="pcard">
+      <div class="tag">真连接</div>
+      <h3>矩母函数，就是密度函数的（双边）拉普拉斯变换</h3>
+      <p>
+        概率论里的矩母函数 <span class="m"><i>M<sub>X</sub></i>(<i>t</i>) = E[<i>e</i><sup><i>tX</i></sup>]</span>，
+        写成积分就是 <span class="m">∫ <i>e</i><sup><i>tx</i></sup><i>f</i>(<i>x</i>)<i>dx</i></span>。
+        把双边拉普拉斯变换取 <span class="m"><i>s</i> = −<i>t</i></span>，两者完全重合：
+      </p>
+      <div class="fx" style="border:none;padding:12px 0;margin:6px 0"><i>M<sub>X</sub></i>(<i>t</i>) = ℒ{<i>f</i>}(−<i>t</i>)</div>
+      <p class="micro">
+        所以「矩母函数存在」也有收敛域：t 必须落在使积分收敛的区间里。又是 ROC。
+      </p>
+    </div>
+
+    <div class="split" style="margin-top:18px">
+      <div class="pcard" style="margin:0">
+        <div class="tag">分布</div>
+        <h3>拉普拉斯分布（双指数分布）</h3>
+        <p>
+          <span class="m"><i>f</i>(<i>x</i>) = (1/2<i>b</i>)·<i>e</i><sup>−|<i>x</i>−μ|/<i>b</i></sup></span>，
+          均值 μ，方差 <span class="m">2<i>b</i>²</span>，矩母函数
+          <span class="m"><i>e</i><sup>μ<i>t</i></sup>/(1−<i>b</i>²<i>t</i>²)</span>（|<i>t</i>| &lt; 1/<i>b</i>）。
+          和正态比：<b>峰更尖、尾更厚</b>——中心更扎堆，但极端值更常见。
+        </p>
+        <div class="cv-box" style="height:220px;margin-top:10px"><canvas id="distCv"></canvas></div>
+        <div class="legend">
+          <span style="color:var(--amber)"><i style="background:var(--amber)"></i>拉普拉斯分布</span>
+          <span style="color:var(--violet)"><i style="background:var(--violet)"></i>同方差正态分布</span>
+        </div>
+        <div class="slider" style="margin-top:10px">
+          <label>尺度 b</label>
+          <input type="range" id="distB" min="0.4" max="2" step="0.05" value="1">
+          <span class="val" id="distBV">1.00</span>
+        </div>
+      </div>
+      <div class="pcard" style="margin:0">
+        <div class="tag">极限定理</div>
+        <h3>棣莫弗–拉普拉斯定理</h3>
+        <p>
+          二项分布 <span class="m"><i>X</i> ~ B(<i>n</i>, <i>p</i>)</span> 标准化后趋于标准正态：
+          <span class="m">(<i>X</i>−<i>np</i>)/√(<i>npq</i>) → <i>N</i>(0,1)</span>。
+          局部形式更直白：<span class="m">P(<i>X</i>=<i>k</i>) ≈ φ(<i>z</i>)/√(<i>npq</i>)</span>。
+          下面把二项分布的柱子与正态曲线叠在一起，增大 n 看轮廓如何贴合。
+        </p>
+        <div class="cv-box" style="height:220px;margin-top:10px"><canvas id="binomCv"></canvas></div>
+        <div class="ctl" style="margin:10px 0 0">
+          <div class="slider">
+            <label>试验次数 n</label>
+            <input type="range" id="binomN" min="10" max="200" step="5" value="40">
+            <span class="val" id="binomNV">40</span>
+          </div>
+          <div class="slider">
+            <label>成功概率 p</label>
+            <input type="range" id="binomP" min="0.2" max="0.8" step="0.05" value="0.5">
+            <span class="val" id="binomPV">0.50</span>
+          </div>
+        </div>
+        <div class="stats" style="margin-top:10px;padding-top:10px">
+          <div class="stat"><div class="k">均值 μ = np</div><div class="v" id="binomMu">20.0</div></div>
+          <div class="stat"><div class="k">标准差 σ</div><div class="v" id="binomSd">3.16</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pcard" style="margin-top:14px">
+      <div class="tag">顺带一提</div>
+      <h3>拉普拉斯平滑（朴素贝叶斯）</h3>
+      <p>
+        <span class="m">P̂(<i>x</i><sub>i</sub>|<i>y</i>) = (<i>N</i><sub><i>yi</i></sub> + α)/(<i>N</i><sub><i>y</i></sub> + α<i>K</i>)</span>：
+        给每个计数加一个 α，防止没见过的类别让整个概率变成 0。名字来自拉普拉斯，但它是统计估计技巧，
+        与上面的积分变换没有推导关系。
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 08 ================= -->
+<section class="section" id="s8">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-top"><span class="sec-no">08 / 收束</span><span class="sec-line"></span></div>
+      <h2>三句话，五个坑</h2>
+      <p class="lead">如果只能带走一点东西，带走这三句。</p>
+    </div>
+
+    <div class="takeaways">
+      <div class="tk"><span class="n">1</span><h3>变换 = 成分表</h3><p>用 e<sup>st</sup> 探针扫描信号，F(s) 告诉你每个「衰减 + 振荡」成分的含量与相位。积分是加权求和，不是魔法。</p></div>
+      <div class="tk"><span class="n">2</span><h3>极点 = 命运</h3><p>左半平面衰减稳定，右半平面指数爆炸，虚轴等幅振荡。看极点位置，就能预判信号长相。</p></div>
+      <div class="tk"><span class="n">3</span><h3>微分 = 乘法</h3><p>微分变乘 s，卷积变乘积，ODE 变代数。传递函数、稳定性、频率响应都从这条性质长出来。</p></div>
+    </div>
+
+    <h3 style="margin-top:26px">五个常见误区</h3>
+    <div class="traps">
+      <div class="trap"><span class="x">坑 1</span><p><b>把 s 当实数。</b>s 是复数，σ 和 ω 各管一件事：一个决定包络涨落，一个决定振荡快慢。少看一个维度，就永远画不出极点图。</p></div>
+      <div class="trap"><span class="x">坑 2</span><p><b>以为 F(s) 唯一决定 f(t)。</b>双边情形还必须给收敛域；同一个 1/(s+0.3) 可以对应右边信号，也可以对应左边信号。</p></div>
+      <div class="trap"><span class="x">坑 3</span><p><b>极点符号记反。</b>e<sup>at</sup> ↔ 1/(s−a)，极点在 <b>+a</b>，不在 −a。看到分母 s−3，就想象极点站在右边 3 的位置。</p></div>
+      <div class="trap"><span class="x">坑 4</span><p><b>以为不稳定信号没有拉普拉斯变换。</b>它有，只是 ROC 不包含虚轴。没有傅里叶变换 ≠ 没有拉普拉斯变换。</p></div>
+      <div class="trap"><span class="x">坑 5</span><p><b>把拉普拉斯只当解方程工具。</b>传递函数、稳定性判据、频率响应、滤波器设计，全是它的下游。方程只是入口。</p></div>
+    </div>
+
+    <h3 style="margin-top:26px">下一步学什么</h3>
+    <div class="road">
+      <span><i>01</i>定义与收敛域</span>
+      <span><i>02</i>性质（微分/时移/卷积）</span>
+      <span><i>03</i>常见变换对</span>
+      <span><i>04</i>部分分式反变换</span>
+      <span><i>05</i>解 ODE 与电路</span>
+      <span><i>06</i>传递函数与稳定性</span>
+      <span><i>07</i>z 变换（离散版）</span>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot">
+    <div>
+      <b>拉普拉斯变换 · 本质可视化</b><br>
+      单文件离线网页 · 所有图形由解析公式与数值积分实时绘制
+    </div>
+    <div style="text-align:right">
+      约定：单边拉普拉斯默认 <b>f(t)=0, t&lt;0</b>；§05 为讲 ROC 使用双边信号<br>
+      数值图用于建立直觉，严格定义与收敛条件以教材为准
+    </div>
+  </div>
+</footer>
+
+<script>
+'use strict';
+
+const C = {
+  amber:'#f5b544', cyan:'#38d9f5', violet:'#a78bfa', green:'#3ddc97', red:'#fb7185',
+  blue:'#60a5fa', teal:'#7de3c3', text:'#dbe6f2', muted:'#8fa7bc', dim:'#5d7389',
+  grid:'rgba(148,163,184,0.11)', axis:'rgba(148,163,184,0.38)'
+};
+const REDUCE_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+function $(id){ return document.getElementById(id); }
+function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+function lerp(a, b, t){ return a + (b - a) * t; }
+function f2(v){ if(!isFinite(v)) return '∞'; return (Math.abs(v) < 0.0005 ? 0 : v).toFixed(2); }
+function f1(v){ if(!isFinite(v)) return '∞'; return (Math.abs(v) < 0.00005 ? 0 : v).toFixed(1); }
+function sgn2(v){ const s = f2(v); return (v >= 0 ? '+' : '−') + s.replace('-', ''); }
+
+/* 统一的 canvas 尺寸处理（考虑高分屏） */
+function frame(cv){
+  const w = cv.clientWidth || 300;
+  const h = cv.clientHeight || 200;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = Math.round(w * dpr), H = Math.round(h * dpr);
+  if(cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+
+/* 坐标映射 */
+function makeMap(ctx, w, h, pad, xr, yr){
+  const iw = w - pad.l - pad.r, ih = h - pad.t - pad.b;
+  return {
+    ctx, w, h, pad, xr, yr, iw, ih,
+    X: x => pad.l + (x - xr[0]) / (xr[1] - xr[0]) * iw,
+    Y: y => pad.t + (yr[1] - y) / (yr[1] - yr[0]) * ih
+  };
+}
+
+function niceTicks(a, b, n){
+  const span = b - a;
+  let step = span / n;
+  const mag = Math.pow(10, Math.floor(Math.log10(step)));
+  const norm = step / mag;
+  step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
+  const out = [];
+  for(let v = Math.ceil(a / step) * step; v <= b + step * 1e-6; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+
+/* 通用坐标系：网格 + 零轴 + 刻度 */
+function axes(ctx, m, o){
+  o = Object.assign({ nx:6, ny:4, xlab:'', ylab:'', labels:true, grid:true,
+    xfmt:v => f1(v), yfmt:v => f1(v) }, o || {});
+  const xs = niceTicks(m.xr[0], m.xr[1], o.nx);
+  const ys = niceTicks(m.yr[0], m.yr[1], o.ny);
+  ctx.save();
+  ctx.lineWidth = 1;
+  if(o.grid){
+    ctx.strokeStyle = C.grid;
+    for(const v of xs){ const x = Math.round(m.X(v)) + .5; ctx.beginPath(); ctx.moveTo(x, m.pad.t); ctx.lineTo(x, m.h - m.pad.b); ctx.stroke(); }
+    for(const v of ys){ const y = Math.round(m.Y(v)) + .5; ctx.beginPath(); ctx.moveTo(m.pad.l, y); ctx.lineTo(m.w - m.pad.r, y); ctx.stroke(); }
+  }
+  ctx.strokeStyle = C.axis;
+  ctx.lineWidth = 1;
+  if(m.xr[0] < 0 && m.xr[1] > 0){ const x = Math.round(m.X(0)) + .5; ctx.beginPath(); ctx.moveTo(x, m.pad.t); ctx.lineTo(x, m.h - m.pad.b); ctx.stroke(); }
+  if(m.yr[0] < 0 && m.yr[1] > 0){ const y = Math.round(m.Y(0)) + .5; ctx.beginPath(); ctx.moveTo(m.pad.l, y); ctx.lineTo(m.w - m.pad.r, y); ctx.stroke(); }
+  if(o.labels){
+    ctx.fillStyle = C.dim;
+    ctx.font = '10px "JetBrains Mono", Consolas, monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for(const v of xs){
+      if(Math.abs(v) < 1e-9 && m.yr[0] < 0 && m.yr[1] > 0) continue;
+      if(m.X(v) < m.pad.l - 2 || m.X(v) > m.w - m.pad.r + 2) continue;
+      ctx.fillText(o.xfmt(v), m.X(v), m.h - m.pad.b + 6);
+    }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for(const v of ys){
+      if(Math.abs(v) < 1e-9 && m.xr[0] < 0 && m.xr[1] > 0) continue;
+      if(m.Y(v) < m.pad.t - 2 || m.Y(v) > m.h - m.pad.b + 2) continue;
+      ctx.fillText(o.yfmt(v), m.pad.l - 6, m.Y(v));
+    }
+  }
+  if(o.xlab){ ctx.fillStyle = 'rgba(143,167,188,.8)'; ctx.font = '10.5px "JetBrains Mono", Consolas, monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText(o.xlab, m.w - m.pad.r, m.h - 2); }
+  if(o.ylab){ ctx.fillStyle = 'rgba(143,167,188,.8)'; ctx.font = '10.5px "JetBrains Mono", Consolas, monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(o.ylab, m.pad.l, 3); }
+  ctx.restore();
+}
+
+function clipPlot(m, fn){
+  const ctx = m.ctx;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(m.pad.l, m.pad.t, m.iw, m.ih);
+  ctx.clip();
+  fn();
+  ctx.restore();
+}
+
+/* 折线 */
+function plot(ctx, m, data, color, o){
+  o = o || {};
+  if(!data || data.length < 2) return;
+  clipPlot(m, () => {
+    ctx.save();
+    ctx.beginPath();
+    let started = false;
+    for(let i = 0; i < data.length; i++){
+      const p = data[i];
+      if(!isFinite(p[1])){ started = false; continue; }
+      const X = m.X(p[0]), Y = m.Y(p[1]);
+      if(!started){ ctx.moveTo(X, Y); started = true; } else ctx.lineTo(X, Y);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = o.lw || 2;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.setLineDash(o.dash || []);
+    ctx.globalAlpha = o.alpha == null ? 1 : o.alpha;
+    ctx.stroke();
+    ctx.restore();
+  });
+}
+
+/* 曲线下方填充 */
+function fillUnder(ctx, m, data, color, alpha){
+  if(!data || data.length < 2) return;
+  clipPlot(m, () => {
+    ctx.save();
+    ctx.beginPath();
+    let started = false;
+    for(const p of data){
+      const X = m.X(p[0]), Y = m.Y(clamp(p[1], m.yr[0], m.yr[1]));
+      if(!started){ ctx.moveTo(X, m.Y(0)); ctx.lineTo(X, Y); started = true; }
+      else ctx.lineTo(X, Y);
+    }
+    ctx.lineTo(m.X(data[data.length - 1][0]), m.Y(0));
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.globalAlpha = alpha == null ? .12 : alpha;
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
+function sample(fn, a, b, n){
+  n = n || 360;
+  const out = [];
+  for(let i = 0; i <= n; i++){ const x = a + (b - a) * i / n; out.push([x, fn(x)]); }
+  return out;
+}
+
+function line(ctx, x1, y1, x2, y2, color, lw, dash){
+  ctx.save();
+  ctx.strokeStyle = color; ctx.lineWidth = lw || 1; ctx.setLineDash(dash || []);
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  ctx.restore();
+}
+
+function dot(ctx, x, y, r, color, glow){
+  ctx.save();
+  if(glow){ ctx.shadowColor = color; ctx.shadowBlur = 14; }
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function poleMark(ctx, x, y, color, size){
+  size = size || 6;
+  ctx.save();
+  ctx.strokeStyle = color; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+  ctx.shadowColor = color; ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.moveTo(x - size, y - size); ctx.lineTo(x + size, y + size);
+  ctx.moveTo(x + size, y - size); ctx.lineTo(x - size, y + size);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function label(ctx, text, x, y, color, align, size){
+  ctx.save();
+  ctx.fillStyle = color || C.dim;
+  ctx.font = '10px "JetBrains Mono", Consolas, monospace';
+  ctx.textAlign = align || 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+function setBadge(el, cls, text){
+  if(!el) return;
+  el.className = 'badge ' + cls;
+  el.textContent = text;
+}
+
+/* 动画/静态 canvas 注册 */
+const LAP_ANIMS = [];
+function makeAnimator(cv, render){
+  const rec = { cv, render, vis: true };
+  LAP_ANIMS.push(rec);
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      rec.vis = e.isIntersecting;
+      if(rec.vis) render(performance.now());
+    });
+  }, { rootMargin: '160px 0px' });
+  io.observe(cv);
+  new ResizeObserver(() => render(performance.now())).observe(cv);
+  requestAnimationFrame(() => render(performance.now()));
+  return rec;
+}
+function makeStatic(cv, render){
+  const run = () => render(performance.now());
+  new ResizeObserver(run).observe(cv);
+  requestAnimationFrame(run);
+  return { cv, run };
+}
+if(!REDUCE_MOTION){
+  const tick = now => {
+    for(let i = 0; i < LAP_ANIMS.length; i++){
+      if(LAP_ANIMS[i].vis) LAP_ANIMS[i].render(now);
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+</script>
+<script>
+/* ============ 实验 01 · 探针实验 ============ */
+(function(){
+  const cvS = $('probeS'), cvT = $('probeT'), cvW = $('probeW');
+  if(!cvS || !cvT || !cvW) return;
+
+  const SIGS = {
+    step:   { f: t => 1,                       g: 0,          name: '阶跃 u(t)' },
+    decay:  { f: t => Math.exp(-t),            g: -1,         name: 'e^(-t)' },
+    growth: { f: t => Math.exp(t),             g: 1,          name: 'e^t' },
+    sine:   { f: t => Math.sin(3 * t),         g: 0,          name: 'sin 3t' },
+    pulse:  { f: t => (t >= 0 && t <= 2 ? 1 : 0), g: -Infinity, name: '矩形脉冲 (0~2s)' }
+  };
+
+  const T = 20, N = 1000, DT = T / N;
+  const st = { sig: 'step', sigma: 0.30, omega: 2.0 };
+  let data = null;
+  let lastMapS = null;
+
+  const el = {
+    sigma: $('probeSigma'), omega: $('probeOmega'),
+    sigmaV: $('probeSigmaV'), omegaV: $('probeOmegaV'),
+    sVal: $('probeSVal'), fVal: $('probeFVal'), mag: $('probeMag'),
+    ang: $('probeAng'), note: $('probeNote'), status: $('probeStatus')
+  };
+
+  function statusOf(){
+    const g = SIGS[st.sig].g;
+    if(g === -Infinity) return 'ok';
+    if(st.sigma > g + 1e-9) return 'ok';
+    if(Math.abs(st.sigma - g) <= 1e-9) return 'warn';
+    return 'bad';
+  }
+
+  function compute(){
+    const sig = SIGS[st.sig];
+    const ts = [], fv = [], probe = [], prod = [], path = [[0, 0]];
+    const xyF = [], xyP = [], xyQ = [];
+    let fx = 0, fy = 0, prevPr = 0, prevPi = 0;
+    for(let i = 0; i <= N; i++){
+      const t = i * DT;
+      const f = sig.f(t);
+      const env = Math.exp(-st.sigma * t);
+      const c = Math.cos(st.omega * t);
+      const s = Math.sin(st.omega * t);
+      const pr = f * env * c;        // 被积函数的实部
+      const pi = -f * env * s;       // 被积函数的虚部
+      if(i > 0){
+        fx += (prevPr + pr) / 2 * DT;   // 梯形积分，精度更高
+        fy += (prevPi + pi) / 2 * DT;
+      }
+      prevPr = pr; prevPi = pi;
+      ts.push(t); fv.push(f); probe.push(env * c); prod.push(pr);
+      xyF.push([t, f]); xyP.push([t, env * c]); xyQ.push([t, pr]);
+      path.push([fx, fy]);
+    }
+    let fmax = 0;
+    for(let i = 0; i <= N; i++){
+      fmax = Math.max(fmax, Math.abs(fv[i]), Math.abs(prod[i]));
+    }
+    let pmax = 0;
+    for(const p of path) pmax = Math.max(pmax, Math.abs(p[0]), Math.abs(p[1]));
+    data = { ts, fv, probe, prod, path, F:[fx, fy], fmax, pmax, xyF, xyP, xyQ };
+  }
+
+  function noteFor(key){
+    if(st.sig === 'pulse') return '信号只在 0~2 秒内非零，是有限时长信号——无论探针怎么选，积分都收敛。';
+    if(key === 'ok') return '探针衰减得比信号增长更快，积分收敛，轨迹收拢到终点 F(s)。';
+    if(key === 'warn') return '探针与信号同速，积分不再收敛——复平面上的轨迹还在缓慢向外爬。';
+    return '探针压不住信号，积分发散。图中只是前 20 秒的截断轨迹，终点没有极限。';
+  }
+
+  function updateReadouts(){
+    const key = statusOf();
+    setBadge(el.status, key, key === 'ok' ? '收敛' : key === 'warn' ? '临界 · 不收敛' : '发散');
+    el.sigmaV.textContent = f2(st.sigma);
+    el.omegaV.textContent = f2(st.omega);
+    el.sVal.textContent = f2(st.sigma) + sgn2(st.omega).replace('+', ' + ').replace('−', ' − ') + 'j';
+    const [re, im] = data.F;
+    const mag = Math.hypot(re, im);
+    if(key === 'ok'){
+      el.fVal.textContent = f2(re) + (im >= 0 ? ' + ' : ' − ') + f2(Math.abs(im)) + 'j';
+      el.mag.textContent = f2(mag);
+      el.ang.textContent = f1(Math.atan2(im, re) * 180 / Math.PI) + '°';
+    } else {
+      el.fVal.textContent = '发散 · 无定义';
+      el.mag.textContent = '—';
+      el.ang.textContent = '—';
+    }
+    el.note.textContent = noteFor(key);
+  }
+
+  function drawSPanel(){
+    const g = frame(cvS);
+    const pad = { l: 38, r: 12, t: 16, b: 26 };
+    const m = makeMap(g.ctx, g.w, g.h, pad, [-2.6, 2.6], [-6.6, 6.6]);
+    lastMapS = m;
+
+    // 左右半平面的淡淡提示
+    const x0 = m.X(0);
+    g.ctx.fillStyle = 'rgba(61,220,151,.035)';
+    g.ctx.fillRect(m.pad.l, m.pad.t, x0 - m.pad.l, m.ih);
+    g.ctx.fillStyle = 'rgba(251,113,133,.035)';
+    g.ctx.fillRect(x0, m.pad.t, m.w - m.pad.r - x0, m.ih);
+
+    axes(g.ctx, m, { nx: 4, ny: 6, xlab: 'σ', ylab: 'jω', xfmt: v => f1(v), yfmt: v => f1(v) });
+
+    const px = m.X(st.sigma), py = m.Y(st.omega);
+    g.ctx.save();
+    g.ctx.setLineDash([3, 4]);
+    g.ctx.strokeStyle = 'rgba(56,217,245,.42)';
+    g.ctx.lineWidth = 1;
+    g.ctx.beginPath(); g.ctx.moveTo(px, m.pad.t); g.ctx.lineTo(px, m.h - m.pad.b); g.ctx.stroke();
+    g.ctx.beginPath(); g.ctx.moveTo(m.pad.l, py); g.ctx.lineTo(m.w - m.pad.r, py); g.ctx.stroke();
+    g.ctx.restore();
+
+    dot(g.ctx, px, py, 5.5, C.cyan, true);
+    label(g.ctx, 's', px + 10, py - 10, '#bfeaf6');
+    label(g.ctx, '衰减', m.X(-2.45), m.h - m.pad.b - 12, 'rgba(61,220,151,.65)');
+    label(g.ctx, '增长', m.X(1.95), m.h - m.pad.b - 12, 'rgba(251,113,133,.65)');
+  }
+
+  function drawTime(now){
+    const g = frame(cvT);
+    const pad = { l: 40, r: 12, t: 14, b: 26 };
+    const m = clamp(data.fmax * 1.18, 0.3, 7);
+    const mm = makeMap(g.ctx, g.w, g.h, pad, [0, T], [-m, m]);
+
+    axes(g.ctx, mm, { nx: 6, ny: 4, xlab: 't', xfmt: v => f1(v), yfmt: v => f1(v) });
+
+    plot(g.ctx, mm, data.xyF, C.amber, { lw: 1.4, alpha: .33 });
+    plot(g.ctx, mm, data.xyP, C.cyan, { lw: 1.1, alpha: .55, dash: [4, 4] });
+    fillUnder(g.ctx, mm, data.xyQ, C.teal, .10);
+    plot(g.ctx, mm, data.xyQ, C.teal, { lw: 2.1 });
+
+    const phase = REDUCE_MOTION ? .55 : (now % 14000) / 14000;
+    const idx = Math.min(N, Math.floor(phase * N));
+    const tc = data.ts[idx];
+    const x = mm.X(tc);
+    line(g.ctx, x, mm.pad.t, x, g.h - mm.pad.b, 'rgba(230,237,245,.22)', 1, [2, 4]);
+    dot(g.ctx, x, mm.Y(clamp(data.prod[idx], -m, m)), 3.4, C.teal, false);
+  }
+
+  function drawWinding(now){
+    const g = frame(cvW);
+    const pad = { l: 14, r: 14, t: 14, b: 14 };
+    let ext = clamp(data.pmax * 1.15, 0.3, 24);
+    const halfY = ext * (g.h - pad.t - pad.b) / (g.w - pad.l - pad.r);
+    const m = makeMap(g.ctx, g.w, g.h, pad, [-ext, ext], [-halfY, halfY]);
+
+    axes(g.ctx, m, { nx: 4, ny: 4, labels: false, grid: true });
+    label(g.ctx, 'Re', m.w - m.pad.r - 2, m.Y(0) - 10, 'rgba(143,167,188,.7)', 'right');
+    label(g.ctx, 'Im', m.X(0) + 8, m.pad.t + 4, 'rgba(143,167,188,.7)');
+
+    plot(g.ctx, m, data.path, C.cyan, { lw: 1.5, alpha: .85 });
+
+    const phase = REDUCE_MOTION ? .55 : (now % 14000) / 14000;
+    const idx = Math.min(N, Math.floor(phase * N));
+    const p = data.path[idx];
+    if(Math.abs(p[0]) <= ext && Math.abs(p[1]) <= halfY){
+      dot(g.ctx, m.X(p[0]), m.Y(p[1]), 3.4, C.cyan, true);
+    }
+    const end = data.path[N];
+    const key = statusOf();
+    if(Math.abs(end[0]) <= ext && Math.abs(end[1]) <= halfY){
+      g.ctx.save();
+      g.ctx.strokeStyle = key === 'ok' ? C.green : C.red;
+      g.ctx.lineWidth = 1.6;
+      g.ctx.beginPath(); g.ctx.arc(m.X(end[0]), m.Y(end[1]), 5, 0, Math.PI * 2); g.ctx.stroke();
+      g.ctx.restore();
+      label(g.ctx, key === 'ok' ? 'F(s)' : '还在跑', m.X(end[0]) + 8, m.Y(end[1]) - 8,
+        key === 'ok' ? C.green : C.red);
+    } else if(key !== 'ok'){
+      label(g.ctx, '轨迹已跑出画面', m.pad.l + 6, m.pad.t + 4, 'rgba(251,113,133,.85)');
+    }
+    dot(g.ctx, m.X(0), m.Y(0), 2, 'rgba(230,237,245,.5)', false);
+  }
+
+  function draw(now){
+    drawSPanel();
+    drawTime(now);
+    drawWinding(now);
+  }
+
+  function recalc(){
+    compute();
+    updateReadouts();
+    draw(performance.now());
+  }
+
+  /* 交互：滑杆 */
+  el.sigma.addEventListener('input', () => { st.sigma = parseFloat(el.sigma.value); recalc(); });
+  el.omega.addEventListener('input', () => { st.omega = parseFloat(el.omega.value); recalc(); });
+
+  /* 交互：信号 */
+  document.querySelectorAll('[data-sig]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-sig]').forEach(b => b.classList.remove('on'));
+      btn.classList.add('on');
+      st.sig = btn.getAttribute('data-sig');
+      recalc();
+    });
+  });
+
+  /* 交互：拖动 s 平面上的点 */
+  let dragging = false;
+  function pointToS(ev){
+    const r = cvS.getBoundingClientRect();
+    const px = ev.clientX - r.left, py = ev.clientY - r.top;
+    const m = lastMapS;
+    if(!m) return;
+    st.sigma = clamp(m.xr[0] + (px - m.pad.l) / m.iw * (m.xr[1] - m.xr[0]), -2, 2);
+    st.omega = clamp(m.yr[1] - (py - m.pad.t) / m.ih * (m.yr[1] - m.yr[0]), -6, 6);
+    el.sigma.value = st.sigma;
+    el.omega.value = st.omega;
+    recalc();
+  }
+  cvS.style.cursor = 'crosshair';
+  cvS.addEventListener('pointerdown', ev => {
+    dragging = true;
+    if(cvS.setPointerCapture) cvS.setPointerCapture(ev.pointerId);
+    pointToS(ev);
+  });
+  cvS.addEventListener('pointermove', ev => { if(dragging) pointToS(ev); });
+  cvS.addEventListener('pointerup', () => { dragging = false; });
+  cvS.addEventListener('pointercancel', () => { dragging = false; });
+
+  recalc();
+  makeAnimator(cvT, draw);
+  new ResizeObserver(() => draw(performance.now())).observe(cvS);
+  new ResizeObserver(() => draw(performance.now())).observe(cvW);
+})();
+</script>
+<script>
+/* ============ 首屏螺旋 ============ */
+(function(){
+  const cv = $('heroCv');
+  if(!cv) return;
+  const sig = -0.055, om = 1.7, tMax = 10;
+
+  function draw(now){
+    const g = frame(cv);
+    const ctx = g.ctx;
+    const cx = g.w * 0.5, yBot = g.h - 24, yTop = 20;
+    const R = Math.min(g.w * 0.17, 62);
+    const proj = t => {
+      const env = Math.exp(sig * t);
+      return {
+        x: cx + env * Math.cos(om * t) * R,
+        y: yBot - (t / tMax) * (yBot - yTop) + env * Math.sin(om * t) * R * 0.42
+      };
+    };
+
+    line(ctx, cx, yTop - 4, cx, yBot + 6, 'rgba(143,167,188,.18)', 1);
+    const steps = 380;
+    const grad = ctx.createLinearGradient(0, yBot, 0, yTop);
+    grad.addColorStop(0, C.cyan); grad.addColorStop(1, C.violet);
+    ctx.save();
+    ctx.strokeStyle = grad;
+    ctx.globalAlpha = .85;
+    ctx.lineWidth = 1.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for(let i = 0; i <= steps; i++){
+      const p = proj(i / steps * tMax);
+      if(i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    const tDot = REDUCE_MOTION ? 6.6 : ((now % 12000) / 12000) * tMax;
+    const p = proj(tDot);
+    const axisY = yBot - (tDot / tMax) * (yBot - yTop);
+    line(ctx, cx, axisY, p.x, p.y, 'rgba(56,217,245,.32)', 1, [3, 4]);
+    dot(ctx, p.x, p.y, 4, C.cyan, true);
+    label(ctx, 'e^{st}', p.x + 10, p.y - 10, '#bfeaf6');
+
+    label(ctx, 't', cx + 8, yTop + 2, 'rgba(143,167,188,.6)');
+    label(ctx, '0', cx + 8, yBot - 2, 'rgba(93,115,137,.7)');
+  }
+
+  makeAnimator(cv, draw);
+})();
+
+/* ============ 实验 02 · 复指数螺旋 ============ */
+(function(){
+  const cv = $('helixCv');
+  if(!cv) return;
+  const st = { sigma: 0.12, omega: 2.0 };
+  const tMax = 8;
+
+  const el = {
+    sig: $('helixSigma'), om: $('helixOmega'),
+    sigV: $('helixSigmaV'), omV: $('helixOmegaV'),
+    period: $('helixPeriod'), growth: $('helixGrowth'),
+    note: $('helixNote'), badge: $('helixBadge')
+  };
+
+  function factor(){ return Math.exp(st.sigma * 2 * Math.PI / st.omega); }
+
+  function stateInfo(){
+    if(st.sigma > 0.004) return { cls: 'bad', text: '增长', note: 'σ > 0：每转一圈，半径都变大。' };
+    if(st.sigma < -0.004) return { cls: 'ok', text: '衰减', note: 'σ < 0：每转一圈，半径都变小，螺旋向内收。' };
+    return { cls: 'warn', text: '等幅', note: 'σ = 0：半径恒为 1，螺旋退化成圆 —— 傅里叶探针。' };
+  }
+
+  function updateReadouts(){
+    const info = stateInfo();
+    const f = factor();
+    setBadge(el.badge, info.cls, info.text);
+    el.sigV.textContent = st.sigma.toFixed(3);
+    el.omV.textContent = f2(st.omega);
+    el.period.textContent = f2(2 * Math.PI / st.omega) + ' s';
+    el.growth.textContent = '×' + (f >= 1 ? f2(f) : f2(f));
+    el.note.textContent = info.note + ' 每圈半径 ×' + f2(f) + '。';
+  }
+
+  function draw(now){
+    const g = frame(cv);
+    const ctx = g.ctx;
+    const w = g.w, h = g.h;
+    const yBot = h - 30, yTop = 24;
+    const peak = Math.exp(Math.max(0, st.sigma) * tMax);
+    const R = clamp(w * 0.32 / Math.max(1, peak), 24, 76);
+    const cx = w * 0.5;
+
+    // 时间轴
+    line(ctx, cx, yTop - 6, cx, yBot + 8, 'rgba(143,167,188,.22)', 1);
+    const ts = niceTicks(0, tMax, 4);
+    ts.forEach(t => {
+      const y = yBot - (t / tMax) * (yBot - yTop);
+      line(ctx, cx - 4, y, cx + 4, y, 'rgba(143,167,188,.35)', 1);
+      label(ctx, String(t), cx + 10, y, 'rgba(93,115,137,.9)');
+    });
+    label(ctx, 't', cx + 10, yTop - 12, 'rgba(143,167,188,.7)');
+
+    const proj = t => {
+      const env = Math.exp(st.sigma * t);
+      return {
+        x: cx + env * Math.cos(st.omega * t) * R,
+        y: yBot - (t / tMax) * (yBot - yTop) + env * Math.sin(st.omega * t) * R * 0.42
+      };
+    };
+
+    // 隐约的零平面参考
+    const steps = 460;
+    const grad = ctx.createLinearGradient(0, yBot, 0, yTop);
+    grad.addColorStop(0, C.cyan); grad.addColorStop(1, C.violet);
+    ctx.save();
+    ctx.strokeStyle = grad;
+    ctx.globalAlpha = .9;
+    ctx.lineWidth = 1.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for(let i = 0; i <= steps; i++){
+      const p = proj(i / steps * tMax);
+      if(i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // 当前半径
+    const tDot = REDUCE_MOTION ? 4.8 : ((now % 10000) / 10000) * tMax;
+    const p = proj(tDot);
+    const axisY = yBot - (tDot / tMax) * (yBot - yTop);
+    line(ctx, cx, axisY, p.x, p.y, 'rgba(56,217,245,.4)', 1, [3, 4]);
+    dot(ctx, p.x, p.y, 4.5, C.cyan, true);
+    label(ctx, '半径 = e^(σt)', w - 14, 30, 'rgba(186,230,246,.85)', 'right');
+
+    // 右下角刻度声明
+    label(ctx, '实轴 →', w - 14, h - 12, 'rgba(93,115,137,.75)', 'right');
+    label(ctx, '时间 ↑', 12, 14, 'rgba(93,115,137,.75)');
+  }
+
+  function sync(){
+    el.sig.value = st.sigma;
+    el.om.value = st.omega;
+    updateReadouts();
+    draw(performance.now());
+  }
+
+  el.sig.addEventListener('input', () => { st.sigma = parseFloat(el.sig.value); updateReadouts(); draw(performance.now()); });
+  el.om.addEventListener('input', () => { st.omega = parseFloat(el.om.value); updateReadouts(); draw(performance.now()); });
+
+  document.querySelectorAll('[data-helix]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-helix]').forEach(b => b.classList.remove('on'));
+      btn.classList.add('on');
+      const k = btn.getAttribute('data-helix');
+      if(k === 'decay') st.sigma = -0.10;
+      if(k === 'grow') st.sigma = 0.12;
+      if(k === 'pure') st.sigma = 0;
+      sync();
+    });
+  });
+
+  sync();
+  makeAnimator(cv, draw);
+})();
+
+/* ============ 实验 03 · 极点实验室 ============ */
+(function(){
+  const cvP = $('polePlane'), cvT = $('poleTime');
+  if(!cvP || !cvT) return;
+  const st = { sig: -0.5, om: 2.4 };
+  const T = 10, N = 600;
+
+  const el = {
+    sigma: $('poleSigma'), omega: $('poleOmega'),
+    sigV: $('poleSigmaV'), omV: $('poleOmegaV'),
+    pos: $('polePos'), form: $('poleForm'), roc: $('poleRoc'),
+    note: $('poleNote'), status: $('poleStatus')
+  };
+
+  function info(){
+    const s = st.sig, w = st.om;
+    if(w < 0.04){
+      if(Math.abs(s) < 0.02) return { cls:'bad', text:'临界重极点 · 线性增长',
+        note:'虚轴上的重极点：h(t) = t，随 t 线性增长，不稳定。' };
+      return s < 0
+        ? { cls:'ok', text:'稳定 · 单调衰减', note:'重实极点在左半平面：t·e^(σt) 最终衰减到 0，稳定。' }
+        : { cls:'bad', text:'不稳定 · 指数增长', note:'重实极点在右半平面：t·e^(σt) 不断增大，不稳定。' };
+    }
+    if(s < -0.02) return { cls:'ok', text:'稳定 · 衰减振荡',
+      note:'极点实部小于 0：一边振荡一边衰减，最终归零 —— 稳定。' };
+    if(s > 0.02) return { cls:'bad', text:'不稳定 · 指数增长',
+      note:'极点实部大于 0：振荡幅度指数爆炸，不稳定。' };
+    return { cls:'warn', text:'临界 · 等幅振荡',
+      note:'极点在虚轴上：等幅振荡，不衰减也不发散（工程上称临界稳定）。' };
+  }
+
+  function h(t){
+    if(st.om < 0.04) return t * Math.exp(st.sig * t);
+    return Math.exp(st.sig * t) * Math.sin(st.om * t) / st.om;
+  }
+
+  function updateReadouts(){
+    const q = info();
+    setBadge(el.status, q.cls, q.text);
+    el.sigV.textContent = (st.sig < 0 ? '−' : '') + f2(Math.abs(st.sig));
+    el.omV.textContent = f2(st.om);
+    if(st.om < 0.04){
+      el.pos.textContent = 's = ' + f2(st.sig) + '（二重）';
+      el.form.textContent = 't · e^(' + f2(st.sig) + 't)';
+    } else {
+      el.pos.textContent = f2(st.sig) + ' ± ' + f2(st.om) + 'j';
+      el.form.textContent = 'e^(' + f2(st.sig) + 't) · sin(' + f2(st.om) + 't) / ' + f2(st.om);
+    }
+    el.roc.textContent = 'Re(s) > ' + f2(st.sig);
+    el.note.textContent = q.note;
+  }
+
+  function drawPlane(){
+    const g = frame(cvP);
+    const pad = { l: 36, r: 14, t: 16, b: 26 };
+    const m = makeMap(g.ctx, g.w, g.h, pad, [-2.4, 2.4], [-4, 4]);
+    const q = info();
+
+    const xb = m.X(st.sig);
+    g.ctx.fillStyle = q.cls === 'bad' ? 'rgba(251,113,133,.05)' : 'rgba(61,220,151,.045)';
+    g.ctx.fillRect(xb, m.pad.t, m.w - m.pad.r - xb, m.ih);
+
+    axes(g.ctx, m, { nx: 4, ny: 4, xlab: 'σ', ylab: 'jω', xfmt: v => f1(v), yfmt: v => f1(v) });
+
+    g.ctx.save();
+    g.ctx.setLineDash([4, 4]);
+    g.ctx.strokeStyle = 'rgba(61,220,151,.55)';
+    g.ctx.lineWidth = 1;
+    g.ctx.beginPath(); g.ctx.moveTo(xb, m.pad.t); g.ctx.lineTo(xb, m.h - m.pad.b); g.ctx.stroke();
+    g.ctx.restore();
+    label(g.ctx, 'ROC', xb + 8, m.pad.t + 10, 'rgba(61,220,151,.85)');
+
+    const col = q.cls === 'bad' ? C.red : (q.cls === 'warn' ? C.amber : C.green);
+    const px = m.X(st.sig);
+    if(st.om < 0.04){
+      poleMark(g.ctx, px, m.Y(0), col, 6);
+      label(g.ctx, '二重极点', px + 12, m.Y(0) - 12, col);
+    } else {
+      poleMark(g.ctx, px, m.Y(st.om), col, 6);
+      poleMark(g.ctx, px, m.Y(-st.om), col, 6);
+      label(g.ctx, 'p₁', px + 10, m.Y(st.om) - 10, col);
+      label(g.ctx, 'p₂', px + 10, m.Y(-st.om) + 12, col);
+    }
+  }
+
+  function drawTime(){
+    const g = frame(cvT);
+    const pad = { l: 40, r: 14, t: 16, b: 26 };
+    let hmax = 0;
+    const data = [];
+    for(let i = 0; i <= N; i++){
+      const t = i / N * T;
+      const v = h(t);
+      hmax = Math.max(hmax, Math.abs(v));
+      data.push([t, v]);
+    }
+    const ymax = clamp(hmax * 1.2, 0.15, 9);
+    const m = makeMap(g.ctx, g.w, g.h, pad, [0, T], [-ymax, ymax]);
+    axes(g.ctx, m, { nx: 5, ny: 4, xlab: 't', xfmt: v => f1(v), yfmt: v => f1(v) });
+    fillUnder(g.ctx, m, data, C.amber, .09);
+    plot(g.ctx, m, data, C.amber, { lw: 2.2 });
+    if(hmax > 9) label(g.ctx, '纵轴已截断', m.pad.l + 6, m.pad.t + 4, 'rgba(251,113,133,.8)');
+  }
+
+  function draw(){ drawPlane(); drawTime(); }
+
+  el.sigma.addEventListener('input', () => { st.sig = parseFloat(el.sigma.value); updateReadouts(); draw(); });
+  el.omega.addEventListener('input', () => { st.om = parseFloat(el.omega.value); updateReadouts(); draw(); });
+
+  document.querySelectorAll('[data-pole]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-pole]').forEach(b => b.classList.remove('on'));
+      btn.classList.add('on');
+      const parts = btn.getAttribute('data-pole').split(',');
+      st.sig = parseFloat(parts[0]);
+      st.om = parseFloat(parts[1]);
+      el.sigma.value = st.sig;
+      el.omega.value = st.om;
+      updateReadouts();
+      draw();
+    });
+  });
+
+  updateReadouts();
+  draw();
+  makeStatic(cvT, draw);
+  new ResizeObserver(() => draw()).observe(cvP);
+})();
+
+/* ============ 实验 04 · RC 一阶电路 ============ */
+(function(){
+  const cv = $('rcCv');
+  if(!cv) return;
+  const st = { tau: 0.5, mode: 'step' };
+
+  const el = {
+    tau: $('rcTau'), tauV: $('rcTauV'), pole: $('rcPole'),
+    tc: $('rcTc'), note: $('rcNote'), badge: $('rcModeBadge')
+  };
+
+  function updateReadouts(){
+    el.tauV.textContent = f2(st.tau) + ' s';
+    el.pole.textContent = 's = ' + f2(-1 / st.tau);
+    if(st.mode === 'step'){
+      el.tc.textContent = 't = ' + f2(st.tau) + ' s';
+      el.badge.textContent = '阶跃响应';
+      el.note.textContent = 'τ 越大，极点越靠近虚轴（−1/τ），响应越慢；τ 越小，极点越靠左，爬升越快。';
+    } else {
+      const om = 2;
+      const A = 1 / Math.sqrt(1 + (om * st.tau) * (om * st.tau));
+      const ph = -Math.atan(om * st.tau) * 180 / Math.PI;
+      el.tc.textContent = '—';
+      el.badge.textContent = '正弦稳态';
+      el.note.textContent = 's = jω 代入 H(s)：幅值 ' + f2(A) + '，相位 ' + f1(ph) + '°。这就是频率响应。';
+    }
+  }
+
+  function draw(){
+    const g = frame(cv);
+    const pad = { l: 40, r: 14, t: 16, b: 26 };
+    const T = 6;
+    const sine = st.mode === 'sine';
+    const m = makeMap(g.ctx, g.w, g.h, pad, [0, T], sine ? [-1.3, 1.3] : [-0.08, 1.2]);
+    axes(g.ctx, m, { nx: 6, ny: 4, xlab: 't', xfmt: v => f1(v), yfmt: v => f2(v) });
+
+    if(!sine){
+      plot(g.ctx, m, sample(t => 1, 0, T, 200), C.muted, { lw: 1.3, alpha: .45, dash: [5, 5] });
+      const y = sample(t => 1 - Math.exp(-t / st.tau), 0, T, 320);
+      fillUnder(g.ctx, m, y, C.cyan, .08);
+      plot(g.ctx, m, y, C.cyan, { lw: 2.3 });
+
+      const tx = m.X(st.tau);
+      line(g.ctx, tx, m.Y(0), tx, m.Y(0.632), 'rgba(245,181,68,.55)', 1, [4, 4]);
+      line(g.ctx, m.X(0), m.Y(0.632), tx, m.Y(0.632), 'rgba(245,181,68,.55)', 1, [4, 4]);
+      dot(g.ctx, tx, m.Y(0.632), 3.4, C.amber, true);
+      label(g.ctx, '63.2%', tx + 8, m.Y(0.632) - 10, C.amber);
+      label(g.ctx, 'u(t)', m.X(T * 0.16), m.Y(1) - 11, 'rgba(143,167,188,.8)');
+      label(g.ctx, 'y(t)', m.X(T * 0.9), m.Y(0.8), 'rgba(56,217,245,.9)');
+    } else {
+      const om = 2;
+      const A = 1 / Math.sqrt(1 + (om * st.tau) * (om * st.tau));
+      const ph = -Math.atan(om * st.tau);
+      plot(g.ctx, m, sample(t => Math.sin(om * t), 0, T, 320), C.muted, { lw: 1.3, alpha: .5, dash: [5, 5] });
+      plot(g.ctx, m, sample(t => A * Math.sin(om * t + ph), 0, T, 320), C.cyan, { lw: 2.3 });
+      label(g.ctx, '输入', m.X(T) - 6, m.Y(1) - 10, 'rgba(143,167,188,.8)', 'right');
+      label(g.ctx, '稳态输出', m.X(T) - 6, m.Y(-1.05), 'rgba(56,217,245,.9)', 'right');
+    }
+  }
+
+  el.tau.addEventListener('input', () => { st.tau = parseFloat(el.tau.value); updateReadouts(); draw(); });
+  document.querySelectorAll('[data-rc]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-rc]').forEach(b => b.classList.remove('on'));
+      btn.classList.add('on');
+      st.mode = btn.getAttribute('data-rc');
+      updateReadouts();
+      draw();
+    });
+  });
+
+  updateReadouts();
+  draw();
+  makeStatic(cv, draw);
+})();
+</script>
+<script>
+/* ============ 实验 05 · 收敛域地图 ============ */
+(function(){
+  const cvW = $('rocWave'), cvP = $('rocPlane');
+  if(!cvW || !cvP) return;
+
+  const DATA = {
+    right: {
+      f: t => t >= 0 ? Math.exp(-0.3 * t) : 0,
+      F: '1 / (s + 0.3)', poles: [{ re: -0.3, im: 0 }],
+      roc: 'Re(s) > −0.3', shade: 'right', at: -0.3,
+      note: '右边信号：收敛域在最右极点的右边。虚轴在 ROC 内，傅里叶变换存在。',
+      fourier: true, tag: '右边信号'
+    },
+    left: {
+      f: t => t < 0 ? -Math.exp(-0.3 * t) : 0,
+      F: '1 / (s + 0.3)', poles: [{ re: -0.3, im: 0 }],
+      roc: 'Re(s) < −0.3', shade: 'left', at: -0.3,
+      note: '左边信号：同一个代数式，收敛域却在极点左侧。虚轴不在 ROC 内，所以它没有傅里叶变换。',
+      fourier: false, tag: '左边信号'
+    },
+    strip: {
+      f: t => Math.exp(-2 * Math.abs(t)),
+      F: '4 / (4 − s²)', poles: [{ re: -2, im: 0 }, { re: 2, im: 0 }],
+      roc: '−2 < Re(s) < 2', shade: 'strip', at: -2, at2: 2,
+      note: '双边信号给出带状 ROC，两个极点卡在两条边界上；虚轴恰好落在带内。',
+      fourier: true, tag: '双边信号'
+    },
+    grow: {
+      f: t => t >= 0 ? Math.exp(0.8 * t) : 0,
+      F: '1 / (s − 0.8)', poles: [{ re: 0.8, im: 0 }],
+      roc: 'Re(s) > 0.8', shade: 'right', at: 0.8,
+      note: '信号增长太快，σ = 0 的探针压不住：虚轴不在 ROC 内，傅里叶变换不存在。',
+      fourier: false, tag: '增长信号'
+    }
+  };
+
+  const st = { key: 'right' };
+  const el = {
+    badge: $('rocBadge'), F: $('rocF'), poles: $('rocPoles'),
+    region: $('rocRegion'), note: $('rocNote')
+  };
+
+  function drawWave(){
+    const g = frame(cvW);
+    const pad = { l: 40, r: 14, t: 16, b: 26 };
+    const d = DATA[st.key];
+    const T0 = -3, T1 = 3;
+    let vals = [], vmax = 0;
+    for(let i = 0; i <= 400; i++){
+      const t = T0 + (T1 - T0) * i / 400;
+      const v = d.f(t);
+      vals.push([t, v]);
+      vmax = Math.max(vmax, Math.abs(v));
+    }
+    const ymax = clamp(vmax * 1.12, 0.2, 8);
+    const clipped = vmax > 8;
+    const m = makeMap(g.ctx, g.w, g.h, pad, [T0, T1], [-ymax, ymax]);
+    axes(g.ctx, m, { nx: 6, ny: 4, xlab: 't', xfmt: v => f1(v), yfmt: v => f1(v) });
+    if(st.key === 'right' || st.key === 'grow'){
+      g.ctx.fillStyle = 'rgba(245,181,68,.03)';
+      g.ctx.fillRect(m.X(0), m.pad.t, m.w - m.pad.r - m.X(0), m.ih);
+    }
+    plot(g.ctx, m, vals, C.amber, { lw: 2.2 });
+    label(g.ctx, d.tag, m.pad.l + 6, m.pad.t + 6, 'rgba(245,181,68,.85)');
+    if(clipped) label(g.ctx, '曲线已冲出画面', m.pad.l + 6, m.pad.t + 22, 'rgba(251,113,133,.8)');
+  }
+
+  function drawPlane(){
+    const g = frame(cvP);
+    const pad = { l: 38, r: 14, t: 16, b: 26 };
+    const d = DATA[st.key];
+    const m = makeMap(g.ctx, g.w, g.h, pad, [-4, 4], [-3.2, 3.2]);
+    axes(g.ctx, m, { nx: 4, ny: 3, xlab: 'σ', ylab: 'jω', xfmt: v => f1(v), yfmt: v => f1(v) });
+
+    // ROC 阴影
+    g.ctx.fillStyle = d.fourier ? 'rgba(61,220,151,.09)' : 'rgba(251,113,133,.08)';
+    if(d.shade === 'right'){
+      g.ctx.fillRect(m.X(d.at), m.pad.t, m.w - m.pad.r - m.X(d.at), m.ih);
+    } else if(d.shade === 'left'){
+      g.ctx.fillRect(m.pad.l, m.pad.t, m.X(d.at) - m.pad.l, m.ih);
+    } else {
+      g.ctx.fillRect(m.X(d.at), m.pad.t, m.X(d.at2) - m.X(d.at), m.ih);
+    }
+
+    // 边界
+    g.ctx.save();
+    g.ctx.setLineDash([4, 4]);
+    g.ctx.strokeStyle = d.fourier ? 'rgba(61,220,151,.6)' : 'rgba(251,113,133,.6)';
+    g.ctx.lineWidth = 1;
+    const bounds = d.shade === 'strip' ? [d.at, d.at2] : [d.at];
+    bounds.forEach(v => {
+      const x = m.X(v);
+      g.ctx.beginPath(); g.ctx.moveTo(x, m.pad.t); g.ctx.lineTo(x, m.h - m.pad.b); g.ctx.stroke();
+    });
+    g.ctx.restore();
+
+    // 强调虚轴
+    const xj = m.X(0);
+    line(g.ctx, xj, m.pad.t, xj, m.h - m.pad.b, 'rgba(230,237,245,.42)', 1.4, [2, 3]);
+    label(g.ctx, 'jω 轴', xj + 6, m.pad.t + 8, 'rgba(230,237,245,.6)');
+
+    // 极点
+    d.poles.forEach(p => poleMark(g.ctx, m.X(p.re), m.Y(p.im), C.amber, 5.5));
+    label(g.ctx, 'ROC', m.w - m.pad.r - 36, m.pad.t + 10,
+      d.fourier ? 'rgba(61,220,151,.9)' : 'rgba(251,113,133,.9)');
+  }
+
+  function updateReadouts(){
+    const d = DATA[st.key];
+    setBadge(el.badge, d.fourier ? 'ok' : 'bad',
+      d.fourier ? '虚轴在 ROC 内 · 傅里叶存在' : '虚轴不在 ROC 内 · 傅里叶不存在');
+    el.F.textContent = d.F;
+    el.poles.textContent = d.poles.map(p => 's = ' + f1(p.re) + (Math.abs(p.im) > 1e-9 ? (p.im > 0 ? '+' : '−') + f1(Math.abs(p.im)) + 'j' : '')).join(' , ');
+    el.region.textContent = d.roc;
+    el.note.textContent = d.note;
+  }
+
+  function render(){
+    drawWave();
+    drawPlane();
+    updateReadouts();
+  }
+
+  document.querySelectorAll('[data-roc]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-roc]').forEach(b => b.classList.remove('on'));
+      btn.classList.add('on');
+      st.key = btn.getAttribute('data-roc');
+      render();
+    });
+  });
+
+  render();
+  makeStatic(cvW, drawWave);
+  makeStatic(cvP, drawPlane);
+})();
+
+/* ============ 实验 06 · 变换对浏览器 ============ */
+(function(){
+  const tbody = $('pairBody');
+  if(!tbody) return;
+  const cvT = $('pairTime'), cvP = $('pairPlane');
+
+  const ROWS = [
+    { ft: 'δ(t)', F: '1', poles: [], roc: '整个 s 平面', poleTag: '无极点', special: 'delta',
+      note: '单位冲激：所有频率、所有衰减率一视同仁。' },
+    { ft: '1', F: '1/s', poles: [{ re: 0, im: 0, mult: 1 }], roc: 'Re(s) > 0', poleTag: 's = 0',
+      fn: () => 1, note: '阶跃（常数）。' },
+    { ft: 't', F: '1/s²', poles: [{ re: 0, im: 0, mult: 2 }], roc: 'Re(s) > 0', poleTag: 's = 0（二重）',
+      fn: t => t, note: '斜坡。二重极点带来 t 因子。' },
+    { ft: 't²', F: '2/s³', poles: [{ re: 0, im: 0, mult: 3 }], roc: 'Re(s) > 0', poleTag: 's = 0（三重）',
+      fn: t => t * t, note: '三重极点对应 t² 因子。' },
+    { ft: 'e^at', F: '1/(s − a)', poles: [{ re: 0.5, im: 0, mult: 1 }], roc: 'Re(s) > a', poleTag: 's = a = 0.5',
+      fn: t => Math.exp(0.5 * t), note: '示例 a = 0.5。极点在 +a 处。', hint: '示例 a = 0.5' },
+    { ft: 'sin ωt', F: 'ω/(s² + ω²)', poles: [{ re: 0, im: 2, mult: 1 }, { re: 0, im: -2, mult: 1 }], roc: 'Re(s) > 0', poleTag: 's = ±2j',
+      fn: t => Math.sin(2 * t), note: '示例 ω = 2。一对共轭虚极点。', hint: '示例 ω = 2' },
+    { ft: 'cos ωt', F: 's/(s² + ω²)', poles: [{ re: 0, im: 2, mult: 1 }, { re: 0, im: -2, mult: 1 }], roc: 'Re(s) > 0', poleTag: 's = ±2j',
+      fn: t => Math.cos(2 * t), note: '示例 ω = 2。与 sin 共享同一对极点。', hint: '示例 ω = 2' },
+    { ft: 'e^at · sin ωt', F: 'ω/((s−a)² + ω²)', poles: [{ re: 0.5, im: 2, mult: 1 }, { re: 0.5, im: -2, mult: 1 }], roc: 'Re(s) > 0.5', poleTag: 's = 0.5 ± 2j',
+      fn: t => Math.exp(0.5 * t) * Math.sin(2 * t), note: '示例 a = 0.5, ω = 2。极点整体右移 a。', hint: '示例 a = 0.5, ω = 2' }
+  ];
+
+  let active = 4;
+
+  function mat(str){ return '<span class="m">' + str + '</span>'; }
+
+  function buildTable(){
+    tbody.innerHTML = ROWS.map((r, i) => {
+      return '<tr data-row="' + i + '"' + (i === active ? ' class="on"' : '') + '>' +
+        '<td>' + mat(r.ft.replace('^', '<sup>').replace('at', 'at</sup>')) + '</td>' +
+        '<td>' + mat(r.F) + '</td>' +
+        '<td><span class="pole-tag">' + r.poleTag + '</span></td>' +
+      '</tr>';
+    }).join('');
+    tbody.querySelectorAll('tr').forEach(tr => {
+      tr.addEventListener('click', () => {
+        active = parseInt(tr.getAttribute('data-row'), 10);
+        tbody.querySelectorAll('tr').forEach(x => x.classList.remove('on'));
+        tr.classList.add('on');
+        drawAll();
+      });
+    });
+  }
+
+  function drawTime(row){
+    const g = frame(cvT);
+    const pad = { l: 36, r: 12, t: 14, b: 24 };
+    if(row.special === 'delta'){
+      const m = makeMap(g.ctx, g.w, g.h, pad, [0, 5], [-0.15, 1.35]);
+      axes(g.ctx, m, { nx: 5, ny: 2, xlab: 't', xfmt: v => f1(v), yfmt: v => f1(v) });
+      const x = m.X(0.35);
+      line(g.ctx, x, m.Y(0), x, m.Y(1.15), C.amber, 2.2);
+      g.ctx.save();
+      g.ctx.fillStyle = C.amber;
+      g.ctx.beginPath();
+      g.ctx.moveTo(x, m.Y(1.3)); g.ctx.lineTo(x - 4, m.Y(1.12)); g.ctx.lineTo(x + 4, m.Y(1.12));
+      g.ctx.closePath(); g.ctx.fill();
+      g.ctx.restore();
+      label(g.ctx, 'δ(t)', x + 8, m.Y(1.1), C.amber);
+      label(g.ctx, '面积为 1 的冲激', m.pad.l + 6, m.pad.t + 6, 'rgba(143,167,188,.75)');
+      return;
+    }
+    const data = sample(row.fn, 0, 5, 300);
+    let vmax = 0;
+    data.forEach(p => { vmax = Math.max(vmax, Math.abs(p[1])); });
+    const ymax = clamp(vmax * 1.15, 0.3, 9);
+    const m = makeMap(g.ctx, g.w, g.h, pad, [0, 5], [-ymax, ymax]);
+    axes(g.ctx, m, { nx: 5, ny: 4, xlab: 't', xfmt: v => f1(v), yfmt: v => f1(v) });
+    fillUnder(g.ctx, m, data, C.amber, .08);
+    plot(g.ctx, m, data, C.amber, { lw: 2 });
+    if(vmax > 9) label(g.ctx, '纵轴截断', m.pad.l + 6, m.pad.t + 4, 'rgba(251,113,133,.8)');
+  }
+
+  function drawPlane(row){
+    const g = frame(cvP);
+    const pad = { l: 34, r: 12, t: 14, b: 24 };
+    const m = makeMap(g.ctx, g.w, g.h, pad, [-3, 3], [-4, 4]);
+    axes(g.ctx, m, { nx: 3, ny: 4, xlab: 'σ', ylab: 'jω', xfmt: v => f1(v), yfmt: v => f1(v) });
+
+    if(!row.poles.length){
+      label(g.ctx, '无极点 · 处处解析', m.pad.l + 8, m.pad.t + 10, 'rgba(61,220,151,.9)');
+      return;
+    }
+    let bound = -Infinity;
+    row.poles.forEach(p => { bound = Math.max(bound, p.re); });
+    g.ctx.fillStyle = 'rgba(61,220,151,.06)';
+    g.ctx.fillRect(m.X(bound), m.pad.t, m.w - m.pad.r - m.X(bound), m.ih);
+    g.ctx.save();
+    g.ctx.setLineDash([3, 4]);
+    g.ctx.strokeStyle = 'rgba(61,220,151,.5)';
+    g.ctx.beginPath(); g.ctx.moveTo(m.X(bound), m.pad.t); g.ctx.lineTo(m.X(bound), m.h - m.pad.b); g.ctx.stroke();
+    g.ctx.restore();
+
+    row.poles.forEach(p => {
+      poleMark(g.ctx, m.X(p.re), m.Y(p.im), C.violet, 5);
+      if(p.mult > 1) label(g.ctx, '×' + p.mult, m.X(p.re) + 9, m.Y(p.im) + 10, 'rgba(167,139,250,.85)');
+    });
+    label(g.ctx, 'ROC', m.w - m.pad.r - 34, m.pad.t + 8, 'rgba(61,220,151,.85)');
+  }
+
+  function drawAll(){
+    const row = ROWS[active];
+    drawTime(row);
+    drawPlane(row);
+    $('pairHint').textContent = row.hint || '示例曲线';
+    $('pairInfo').innerHTML =
+      '<b>F(s)</b> = ' + row.F + ' &nbsp;·&nbsp; <b>极点</b> ' + row.poleTag +
+      ' &nbsp;·&nbsp; <b>ROC</b> <span>' + row.roc + '</span><br>' + row.note;
+  }
+
+  buildTable();
+  drawAll();
+  makeStatic(cvT, () => drawTime(ROWS[active]));
+  makeStatic(cvP, () => drawPlane(ROWS[active]));
+})();
+</script>
+<script>
+/* ============ 概率论 · 拉普拉斯分布 ============ */
+(function(){
+  const cv = $('distCv');
+  if(!cv) return;
+  const st = { b: 1 };
+  const el = { b: $('distB'), bV: $('distBV') };
+
+  function draw(){
+    const g = frame(cv);
+    const pad = { l: 42, r: 12, t: 14, b: 24 };
+    const m = makeMap(g.ctx, g.w, g.h, pad, [-6, 6], [0, 1.5]);
+    axes(g.ctx, m, { nx: 6, ny: 3, xlab: 'x', xfmt: v => f1(v), yfmt: v => v.toFixed(1) });
+
+    const b = st.b;
+    const lap = sample(x => 1 / (2 * b) * Math.exp(-Math.abs(x) / b), -6, 6, 400);
+    const sd = Math.sqrt(2) * b;
+    const nor = sample(x => 1 / (sd * Math.sqrt(2 * Math.PI)) * Math.exp(-x * x / (2 * sd * sd)), -6, 6, 400);
+
+    fillUnder(g.ctx, m, nor, C.violet, .07);
+    fillUnder(g.ctx, m, lap, C.amber, .09);
+    plot(g.ctx, m, nor, C.violet, { lw: 1.7, alpha: .9 });
+    plot(g.ctx, m, lap, C.amber, { lw: 2.4 });
+
+    label(g.ctx, '尖峰', m.X(0) + 8, m.Y(1 / (2 * b)) + 8, 'rgba(245,181,68,.9)');
+    label(g.ctx, '厚尾', m.X(3.9 * b), m.Y(1 / (2 * b) * Math.exp(-3.9)) - 12, 'rgba(245,181,68,.8)');
+  }
+
+  function update(){
+    el.bV.textContent = f2(st.b);
+    draw();
+  }
+
+  el.b.addEventListener('input', () => { st.b = parseFloat(el.b.value); update(); });
+  update();
+  makeStatic(cv, draw);
+})();
+
+/* ============ 概率论 · 棣莫弗–拉普拉斯 ============ */
+(function(){
+  const cv = $('binomCv');
+  if(!cv) return;
+  const st = { n: 40, p: 0.5 };
+  const el = {
+    n: $('binomN'), p: $('binomP'), nV: $('binomNV'), pV: $('binomPV'),
+    mu: $('binomMu'), sd: $('binomSd')
+  };
+
+  function pmf(n, p){
+    const out = new Array(n + 1);
+    let v = Math.pow(1 - p, n);
+    out[0] = v;
+    for(let k = 0; k < n; k++){
+      v = v * (n - k) / (k + 1) * p / (1 - p);
+      out[k + 1] = v;
+    }
+    return out;
+  }
+
+  function draw(){
+    const g = frame(cv);
+    const pad = { l: 42, r: 12, t: 14, b: 24 };
+    const n = st.n, p = st.p, q = 1 - p;
+    const mu = n * p, sd = Math.sqrt(n * p * q);
+    const ps = pmf(n, p);
+    let ymax = 0;
+    for(let k = 0; k <= n; k++) ymax = Math.max(ymax, ps[k]);
+    ymax = Math.max(ymax * 1.18, 0.01);
+
+    const m = makeMap(g.ctx, g.w, g.h, pad, [0, n], [0, ymax]);
+    axes(g.ctx, m, { nx: 6, ny: 3, xlab: 'k', xfmt: v => f1(v), yfmt: v => v.toFixed(2) });
+
+    const bw = Math.max(1, m.iw / (n + 1) * 0.72);
+    g.ctx.save();
+    g.ctx.fillStyle = 'rgba(245,181,68,.72)';
+    for(let k = 0; k <= n; k++){
+      const x = m.X(k), y = m.Y(Math.min(ps[k], ymax));
+      g.ctx.fillRect(x - bw / 2, y, bw, m.Y(0) - y);
+    }
+    g.ctx.restore();
+
+    // 正态逼近曲线
+    const curve = sample(x => {
+      const z = (x - mu) / sd;
+      return Math.exp(-z * z / 2) / (sd * Math.sqrt(2 * Math.PI));
+    }, 0, n, 400);
+    plot(g.ctx, m, curve, C.violet, { lw: 2.1 });
+
+    // 均值线
+    line(g.ctx, m.X(mu), m.pad.t, m.X(mu), m.h - m.pad.b, 'rgba(56,217,245,.35)', 1, [3, 4]);
+
+    el.nV.textContent = String(n);
+    el.pV.textContent = f2(p);
+    el.mu.textContent = f1(mu);
+    el.sd.textContent = f2(sd);
+  }
+
+  el.n.addEventListener('input', () => { st.n = parseInt(el.n.value, 10); draw(); });
+  el.p.addEventListener('input', () => { st.p = parseFloat(el.p.value); draw(); });
+
+  draw();
+  makeStatic(cv, draw);
+})();
+</script>
+<script>
+/* ============ 进度条与章节导航 ============ */
+(function(){
+  const bar = $('progress');
+  const links = Array.prototype.slice.call(document.querySelectorAll('#navLinks a'));
+  const secs = Array.prototype.slice.call(document.querySelectorAll('section.section'));
+
+  let raf = 0;
+  function onScroll(){
+    if(raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const top = window.scrollY || document.documentElement.scrollTop;
+      const h = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.width = (h > 0 ? clamp(top / h * 100, 0, 100) : 0) + '%';
+    });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll);
+  onScroll();
+
+  const spy = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if(!e.isIntersecting) return;
+      const id = e.target.id;
+      links.forEach(a => a.classList.toggle('on', a.getAttribute('data-nav') === id));
+    });
+  }, { rootMargin: '-42% 0px -52% 0px', threshold: 0 });
+
+  secs.forEach(s => spy.observe(s));
+})();
+</script>
+</body>
+</html>
